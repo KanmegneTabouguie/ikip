@@ -1,107 +1,248 @@
 # Industrial Knowledge Intelligence Platform (IKIP)
 
-> A production-grade, multi-tenant industrial RAG & document intelligence platform.
-> Transforms heterogeneous industrial documentation into secure, searchable, citable, continuously-updated knowledge.
+> A multi-tenant document intelligence and Retrieval-Augmented Generation (RAG)
+> platform for industrial knowledge.
 
-**Status:** 📐 Planning / Structuring phase (BMAD) — _no implementation code yet_.
+IKIP turns equipment manuals, specifications, maintenance procedures, troubleshooting
+guides, and parts catalogs into secure, searchable, and citable knowledge. It combines a
+versioned ingestion pipeline with hybrid retrieval, grounded answer generation, source
+citations, tenant isolation, evaluation, and observability.
 
----
+## Contents
 
-## What this is
+- [What IKIP provides](#what-ikip-provides)
+- [System design](#system-design)
+- [Technology stack](#technology-stack)
+- [Getting started](#getting-started)
+- [Running the platform](#running-the-platform)
+- [Quality checks](#quality-checks)
+- [Repository structure](#repository-structure)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
 
-IKIP ingests industrial equipment manuals, specifications, maintenance procedures, troubleshooting guides and parts catalogs, then exposes them through a hybrid retrieval + Retrieval-Augmented Generation (RAG) system with equipment-aware search, document-level citations, source-version tracking and secure multi-tenant access.
+## What IKIP provides
 
-This project is being planned using the **BMAD method** (Breakthrough Method of Agile AI-Driven Development): we produce a Project Brief → PRD → Architecture before any code, so the build phase is driven by sharded, agent-ready epics and stories.
+- Document ingestion, versioning, validation, and quality reporting
+- Multi-format extraction, OCR routing, cleaning, metadata enrichment, and chunking
+- Hybrid lexical and vector retrieval with reranking
+- Grounded RAG answers with citations, abstention, and prompt-injection defenses
+- Equipment-aware document discovery and conversation memory
+- Multi-tenant API and web application with authentication and isolation controls
+- Evaluation suites for retrieval, faithfulness, safety, numeric accuracy, and multi-turn use
+- Cost controls, rate limiting, telemetry, and production-readiness guidance
 
-## BMAD document index
+## System design
 
-The planning artifacts live in [`docs/`](./docs) and are meant to be read in order:
+The platform separates asynchronous document processing from request-time retrieval and
+generation. Dagster orchestrates ingestion and curation; the FastAPI service exposes the
+application and retrieval APIs; LangGraph coordinates the RAG workflow; PostgreSQL with
+pgvector stores application and vector data; and object storage retains source artifacts.
 
-| # | Artifact | Purpose | File |
-|---|----------|---------|------|
-| 1 | **Project Brief** | Problem, solution, users, MVP scope, constraints, risks | [`docs/brief.md`](./docs/brief.md) |
-| 2 | **Product Requirements (PRD)** | Goals, functional/non-functional requirements, epics & stories with acceptance criteria | [`docs/prd.md`](./docs/prd.md) |
-| 3 | **Architecture** | System design, tech stack, data models, components, deployment, security, test strategy | [`docs/architecture.md`](./docs/architecture.md) |
-| A | **Data Sources** (appendix) | Candidate ingestion sources (51, 9 categories) + evaluation datasets, with licensing gate | [`docs/data-sources.md`](./docs/data-sources.md) |
-| B | **RAG Design Challenges** (appendix) | The retrieval difficulty dimensions IKIP is built around, each traced to requirements; + deferred items | [`docs/rag-design-challenges.md`](./docs/rag-design-challenges.md) |
+### System context
 
-Sharded epics (per-epic story files) live in [`docs/prd/`](./docs/prd) — see [`docs/prd/index.md`](./docs/prd/index.md).
+The system context shows the main users, platform boundaries, application services, data
+stores, and external AI and observability services.
 
-Sharded architecture (per-section files) lives in [`docs/architecture/`](./docs/architecture) — see [`docs/architecture/index.md`](./docs/architecture/index.md).
+[![IKIP system context diagram](docs/architecture/img/01_system_context.png)](https://github.com/AndreLiar/ikip/blob/main/docs/architecture/img/01_system_context.png)
 
-Low-level / contract-level design (DB schema + ERD, port signatures, API contract, sequence diagrams) lives in [`docs/architecture/lld/`](./docs/architecture/lld).
+### Ingestion pipeline
 
-Architecture Decision Records live in [`docs/adr/`](./docs/adr) — see [`docs/adr/README.md`](./docs/adr/README.md). First decision: [ADR 0001 — vector store (pgvector)](./docs/adr/0001-vector-store-pgvector.md).
+Documents move from source connectors through validation, extraction/OCR, normalization,
+chunking, embedding, indexing, and publication. Quality gates keep invalid or low-quality
+content out of the serving index.
 
-Runbooks live in [`docs/runbooks/`](./docs/runbooks) — e.g. [developing on Azure at low cost](./docs/runbooks/dev-on-azure-cost-control.md).
+[![IKIP ingestion pipeline diagram](docs/architecture/img/02_ingestion_pipeline.png)](https://github.com/AndreLiar/ikip/blob/main/docs/architecture/img/02_ingestion_pipeline.png)
 
-## How to use these documents (BMAD workflow)
+### RAG request workflow
 
-1. **Review & refine** the Brief, then the PRD, then the Architecture (each builds on the previous).
-2. **Shard** the PRD into per-epic files and the Architecture into per-component files (PO step) when you are ready to build.
-3. **Draft stories** one at a time (SM step) from the sharded epics.
-4. **Implement** story-by-story (Dev step), validating against the acceptance criteria and the architecture's coding/test standards.
+At request time, IKIP authenticates and scopes the user, rewrites the query when needed,
+runs hybrid retrieval and reranking, builds a bounded context, generates a grounded answer,
+and returns citations or abstains when the available evidence is insufficient.
 
-> The epics are ordered so each delivers a vertical, deployable increment. Epic 1 stands up the walking skeleton; later epics layer data engineering, retrieval, the app, LLMOps and production operations on top.
+[![IKIP RAG workflow diagram](docs/architecture/img/03_rag_workflow.png)](https://github.com/AndreLiar/ikip/blob/main/docs/architecture/img/03_rag_workflow.png)
 
-## Repository structure (monorepo)
+The diagrams are maintained as code in
+[`docs/architecture/diagrams/`](./docs/architecture/diagrams/README.md). Additional Azure
+deployment and local-development diagrams are available in
+[`docs/architecture/img/`](./docs/architecture/img/).
 
-Single monorepo ([ADR 0006](./docs/adr/0006-monorepo.md)); apps/services are built and deployed independently but share contracts in `packages/`.
+## Technology stack
 
-```
-ikip/
-├── apps/
-│   ├── web/                  # Next.js frontend (Epic 4)
-│   └── api/                  # FastAPI backend (Epic 1+)
-├── services/                 # Python services (Dagster/RAG) — Epics 2–3, 5
-│   ├── ingestion/ · document-processing/ · indexing/ · retrieval/ · evaluation/
-├── packages/
-│   ├── common/               # shared models + infra ports (ObjectStorage, VectorStore, …)
-│   └── ai-clients/           # pluggable LLM/embedding adapters
-├── infrastructure/
-│   ├── docker/               # Compose (optional offline stack)
-│   └── terraform/            # IaC: azurerm + Neon + Cloudflare (Epic 6)
-├── tests/{unit,integration,retrieval,security,performance}
-├── datasets/evaluation/      # gold datasets (Epic 5)
-└── docs/                     # brief, PRD, architecture, ADRs, LLD, runbooks, learning
-```
+| Area                 | Technologies                                            |
+| -------------------- | ------------------------------------------------------- |
+| Web                  | Next.js 15, React 19, TypeScript                        |
+| API                  | FastAPI, Uvicorn, Python 3.12+                          |
+| Data orchestration   | Dagster                                                 |
+| RAG orchestration    | LangGraph / LangChain components behind IKIP interfaces |
+| Database and vectors | PostgreSQL, pgvector, Neon                              |
+| Object storage       | Cloudflare R2 (S3-compatible)                           |
+| Cache and queues     | Redis                                                   |
+| AI                   | Azure OpenAI / Microsoft Foundry                        |
+| Observability        | OpenTelemetry, Langfuse, Grafana Cloud                  |
+| Infrastructure       | Terraform, Docker                                       |
+| Tooling              | uv, pnpm, pytest, Ruff, ESLint, Prettier, Vitest        |
 
-## Development setup
+## Getting started
 
-**Prerequisites:** Python 3.12+ with [uv](https://docs.astral.sh/uv/), Node.js ≥ 22 (LTS) with [pnpm](https://pnpm.io/).
+### Prerequisites
+
+- Python 3.12 or newer
+- [uv](https://docs.astral.sh/uv/)
+- Node.js 22 or newer
+- [pnpm](https://pnpm.io/) 9.x
+- Docker, if you want to run local infrastructure or the Dagster image
+
+### Install dependencies
 
 ```bash
-cp .env.example .env            # fill in managed-service credentials (gitignored)
-uv sync                         # install the Python workspace
-uv run --group doctor python -m ikip_common.doctor   # verify Neon / R2 / Redis / Langfuse
+git clone https://github.com/AndreLiar/ikip.git
+cd ikip
+
+cp .env.example .env
+uv sync
+pnpm install
 ```
 
-Managed-services-first ([ADR 0012](./docs/adr/0012-local-first-dev-cloud-models-only.md)): the **app** runs locally and connects to Neon (Postgres+pgvector), Cloudflare R2 (object storage), Redis Cloud and Langfuse Cloud via `.env`. **No local Docker Compose is shipped**; offline/self-hosted backends remain possible via the ports but are not provided, and hermetic DB tests use a CI Postgres service container (see [Story 1.2](./docs/prd/epic-1-foundation-platform-core.md)).
+Fill in the required values in `.env`. IKIP is managed-services-first for development and
+supports Neon, Cloudflare R2, Redis, Azure OpenAI, and Langfuse. The configuration file
+documents every variable and its local alternative.
 
-**Lint & format** (enforced in CI):
-- Python — `ruff` (lint + format): `ruff check .` · `ruff format .`
-- TypeScript — `prettier` + `eslint`: `pnpm format` · `pnpm lint`
+Verify connectivity to the configured services:
 
-**Ingestion pipeline (Dagster)** — the data pipeline (Epic 2) is orchestrated by Dagster. Dev runs it via a Docker image ([ADR 0002](./docs/adr/0002-dual-orchestration-dagster-langgraph.md)); prod hosting is deferred.
 ```bash
-# UI at http://localhost:3000
+uv run --group doctor python -m ikip_common.doctor
+```
+
+## Running the platform
+
+### API
+
+```bash
+uv run uvicorn ikip_api.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+The API is available at `http://localhost:8000`; interactive OpenAPI documentation is at
+`http://localhost:8000/docs`.
+
+### Web application
+
+```bash
+cp apps/web/.env.example apps/web/.env.local
+pnpm --filter @ikip/web dev
+```
+
+The web application is available at `http://localhost:3000`.
+
+### Ingestion pipeline
+
+Run Dagster directly with its optional dependency group:
+
+```bash
+uv sync --group dagster
+uv run --group dagster dagster dev -m ikip_ingestion.definitions
+```
+
+Or build and run the provided image:
+
+```bash
 docker build -f services/ingestion/Dockerfile.dagster -t ikip-dagster .
 docker run --rm -p 3000:3000 --env-file .env ikip-dagster
-# or, without Docker: uv run --group dagster dagster dev -m ikip_ingestion.definitions
 ```
-The connector/ingest logic is Dagster-free and tested in CI; only the Dagster wiring needs the image.
 
-## Contribution & branching conventions
+## Quality checks
 
-- **`main` is protected** — no direct pushes; the baseline CI check (`validate`) must pass.
-- **Workflow:** branch → commit → open PR → CI green → squash-merge → delete branch.
-- **Branch names:** `feat/…`, `fix/…`, `docs/…`, `chore/…` (optionally scoped, e.g. `feat/epic-1-story-1.1-monorepo`).
-- **Commits:** Conventional-Commits style (`feat(scope): …`, `docs: …`); imperative subject.
-- **Secrets never committed** — only `.env.example` (placeholders) is tracked; CI greps for obvious secrets.
-- **Significant decisions** → an [ADR](./docs/adr/README.md). **Execution-as-teaching** records → [`docs/learning/`](./docs/learning).
+```bash
+# Python tests
+uv run pytest
 
-## Scope at a glance
+# Python linting and formatting checks
+uv run ruff check .
+uv run ruff format --check .
 
-**In scope (MVP):** ingestion & data-quality pipeline, versioned document + equipment repository, hybrid retrieval + grounded RAG with citations and abstention, multi-tenant backend + web app, evaluation harness, security controls, observability, local-first deployment with an Azure production path.
+# Web tests and type checking
+pnpm --filter @ikip/web test
+pnpm --filter @ikip/web typecheck
 
-**Out of scope (initial):** autonomous equipment control, certified repair approval, sensor-stream predictive maintenance, large-scale multimodal engineering-drawing interpretation.
+# Repository-wide TypeScript lint and formatting checks
+pnpm lint
+pnpm format:check
+```
+
+Some integrations use optional Python dependency groups such as `dagster`, `extraction`,
+`embeddings`, `ragas`, `telemetry`, `pii`, and `keyvault`. See
+[`pyproject.toml`](./pyproject.toml) for details.
+
+## Repository structure
+
+```text
+ikip/
+├── apps/
+│   ├── api/                    # FastAPI application and HTTP endpoints
+│   └── web/                    # Next.js technician interface
+├── services/
+│   ├── ingestion/              # Connectors and Dagster orchestration
+│   ├── document-processing/    # Extraction, OCR, cleaning, and chunking
+│   ├── indexing/               # Indexing service boundary
+│   ├── retrieval/              # Retrieval service boundary
+│   └── evaluation/             # Evaluation service boundary
+├── packages/
+│   ├── common/                 # Shared domain, storage, DB, RAG, and evaluation code
+│   └── ai-clients/             # Pluggable AI client boundary
+├── infrastructure/
+│   ├── docker/                 # Local supporting services
+│   └── terraform/              # Azure and managed-service infrastructure
+├── datasets/evaluation/        # Gold and safety evaluation datasets
+├── eval-results/               # Generated evaluation reports and comparisons
+├── tests/                      # Cross-service test suites
+└── docs/                       # Product, architecture, ADRs, runbooks, and learning notes
+```
+
+The monorepo approach is documented in
+[ADR 0006](./docs/adr/0006-monorepo.md). Applications and services can be built and deployed
+independently while sharing stable contracts through `packages/`.
+
+## Documentation
+
+| Document                                                 | Description                                              |
+| -------------------------------------------------------- | -------------------------------------------------------- |
+| [Project brief](./docs/brief.md)                         | Problem, users, goals, MVP scope, constraints, and risks |
+| [Product requirements](./docs/prd.md)                    | Requirements, epics, and stories                         |
+| [Architecture](./docs/architecture.md)                   | Complete high-level system design                        |
+| [Architecture index](./docs/architecture/index.md)       | Navigable architecture sections and diagrams             |
+| [Low-level design](./docs/architecture/lld/index.md)     | Schema, interfaces, API contracts, and sequences         |
+| [Architecture decisions](./docs/adr/README.md)           | Decision records and technical rationale                 |
+| [Production readiness](./docs/PRODUCTION-READINESS.md)   | Deployment readiness and operational work                |
+| [Runbooks](./docs/runbooks/)                             | Development and operations procedures                    |
+| [Data sources](./docs/data-sources.md)                   | Candidate corpora, evaluation data, and licensing gates  |
+| [RAG design challenges](./docs/rag-design-challenges.md) | Retrieval challenges traced to requirements              |
+
+The project uses the BMAD planning method: brief → PRD → architecture → sharded epics and
+stories → implementation. These artifacts remain the source of intent and acceptance
+criteria while the code evolves.
+
+## Scope
+
+The initial product covers document ingestion and quality control, a versioned equipment
+knowledge repository, hybrid retrieval, grounded answers with citations and abstention,
+multi-tenant access, evaluation, security controls, observability, and an Azure deployment
+path.
+
+Autonomous equipment control, certified repair approval, sensor-stream predictive
+maintenance, and large-scale interpretation of engineering drawings are outside the initial
+scope.
+
+## Contributing
+
+1. Create a branch using `feat/…`, `fix/…`, `docs/…`, or `chore/…`.
+2. Make a focused change and add or update tests and documentation.
+3. Run the relevant checks from [Quality checks](#quality-checks).
+4. Use Conventional Commit messages such as `feat(api): add document endpoint`.
+5. Open a pull request; changes are squash-merged after CI passes.
+
+Never commit secrets. Keep local credentials in the gitignored `.env` file, and update
+`.env.example` with placeholders when adding configuration. Record significant technical
+decisions in an [ADR](./docs/adr/README.md).
+
+## License
+
+See [`LICENSE`](./LICENSE).
