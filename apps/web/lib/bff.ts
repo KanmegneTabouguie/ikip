@@ -1,8 +1,8 @@
-// BFF (backend-for-frontend) helper — runs ONLY server-side (route handlers).
+// BFF (backend-for-frontend) helper - runs ONLY server-side (route handlers).
 // Forwards each request to the FastAPI service with the PER-USER bearer token held in the
 // httpOnly session cookie (minted at OIDC login from the user's Authentik groups → tenant+role).
 // The browser never sees the token; no CORS. IKIP_API_TOKEN is an optional LOCAL-DEV fallback
-// only — in prod it is unset, so an unauthenticated request carries no token and the backend 401s.
+// only - in prod it is unset, so an unauthenticated request carries no token and the backend 401s.
 
 import { getSessionToken } from '@/lib/session';
 

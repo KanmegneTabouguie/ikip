@@ -1,5 +1,5 @@
 # =============================================================================
-# ikip — PROD deploy (owned by THIS repo; independent pipeline).
+# ikip - PROD deploy (owned by THIS repo; independent pipeline).
 # =============================================================================
 # ikip is a TENANT of the shared-infra stack on the Contabo box, but it ships and deploys
 # ITSELF: this file + ikip's own CD (.github/workflows/deploy.yml) are independent of the
@@ -12,10 +12,10 @@
 #
 # IKIP's heavy dependencies are MANAGED / external and reached over the internet, not from
 # the box: Neon Postgres (DATABASE_URL), Cloudflare R2, Azure OpenAI, Langfuse. They are
-# configured purely through the sibling `deploy/.env.prod` (gitignored) — NEVER committed.
+# configured purely through the sibling `deploy/.env.prod` (gitignored) - NEVER committed.
 #
 # Public API: https://ikip.kanmegne.com via Cloudflare Tunnel → traefik → this container.
-# The route is a FILE-provider entry in shared-infra (traefik/dynamic.prod/ikip.yml) — the
+# The route is a FILE-provider entry in shared-infra (traefik/dynamic.prod/ikip.yml) - the
 # hardened box daemon can't serve Traefik's Docker provider, so label self-registration is
 # not usable there (same as the other tenants). Target: `ikip-api:8000`. See deploy/README.md.
 #

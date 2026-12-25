@@ -1,5 +1,5 @@
 # =============================================================================
-# ikip-api — production image (amd64; the Contabo box is amd64).
+# ikip-api - production image (amd64; the Contabo box is amd64).
 #
 # Build context = REPO ROOT (apps/api depends on the workspace package
 # packages/common), so build it from the root:
@@ -10,7 +10,7 @@
 # The answer/retrieval graph needs the `embeddings` group (same one CI syncs for the
 # safety suite); `telemetry`/`otel`/`cache` make prod observability + Redis work. Tune
 # the set with the APP_GROUPS build-arg. Managed deps (Neon, R2, Langfuse, Azure) are
-# reached over the network and configured purely by env at run time — nothing baked in.
+# reached over the network and configured purely by env at run time - nothing baked in.
 # =============================================================================
 
 # ---- builder: resolve + install into /app/.venv ----------------------------
@@ -28,7 +28,7 @@ WORKDIR /app
 # Runtime groups to install (PEP 735 dependency-groups from the root pyproject).
 ARG APP_GROUPS="--group embeddings --group telemetry --group otel --group cache"
 
-# Workspace skeleton first — the members uv needs to resolve the graph. Only the
+# Workspace skeleton first - the members uv needs to resolve the graph. Only the
 # packages actually installed (ikip-api + its path dep ikip-common) need their source;
 # the other members just need their pyproject present for workspace resolution.
 COPY pyproject.toml uv.lock ./

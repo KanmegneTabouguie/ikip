@@ -4,12 +4,12 @@ import Link from 'next/link';
 import s from './landing.module.css';
 
 export const metadata: Metadata = {
-  title: 'IKIP — Industrial Knowledge Intelligence Platform',
+  title: 'IKIP - Industrial Knowledge Intelligence Platform',
   description:
-    'Grounded, cited answers from your equipment documentation. A multi-tenant RAG platform for industrial teams — ask in plain language, get answers backed by the exact source passage.',
+    'Grounded, cited answers from your equipment documentation. A multi-tenant RAG platform for industrial teams - ask in plain language, get answers backed by the exact source passage.',
 };
 
-// Inline Lucide-style icons (SVG, not emoji — per the design checklist).
+// Inline Lucide-style icons (SVG, not emoji - per the design checklist).
 function Icon({ path }: { path: React.ReactNode }): React.JSX.Element {
   return (
     <svg
@@ -61,11 +61,11 @@ export default function Landing(): React.JSX.Element {
           <div>
             <span className={s.eyebrow}>Industrial Knowledge Intelligence</span>
             <h1 className={s.h1}>
-              Answers from your equipment docs — <em>grounded and cited.</em>
+              Answers from your equipment docs - <em>grounded and cited.</em>
             </h1>
             <p className={s.lede}>
               Ask a question in plain language. IKIP retrieves the exact passage from your technical
-              documentation and answers from it — or abstains. No hallucinated manuals.
+              documentation and answers from it - or abstains. No hallucinated manuals.
             </p>
             <div className={s.ctaRow}>
               <Link className={`${s.btn} ${s.btnPrimary}`} href="/app">
@@ -114,7 +114,7 @@ export default function Landing(): React.JSX.Element {
           <p className={s.kicker}>Why IKIP</p>
           <h2 className={s.h2}>Built for answers you can trust on the shop floor</h2>
           <p className={s.sectionLede}>
-            Retrieval-grounded generation with guardrails — so technicians get precise, sourced
+            Retrieval-grounded generation with guardrails - so technicians get precise, sourced
             answers, and the platform stays isolated and auditable per organization.
           </p>
           <div className={s.grid}>
@@ -128,7 +128,7 @@ export default function Landing(): React.JSX.Element {
               },
               {
                 title: 'Multi-tenant by design',
-                text: 'Each organization is fully isolated — data, users and roles. One user belongs to one org; admins manage their own people.',
+                text: 'Each organization is fully isolated - data, users and roles. One user belongs to one org; admins manage their own people.',
                 icon: <path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-3M9 9v.01M9 12v.01M9 15v.01" />,
               },
               {
@@ -140,7 +140,7 @@ export default function Landing(): React.JSX.Element {
               },
               {
                 title: 'Governed & observable',
-                text: 'SSO, role-based access, audited admin actions, PII scrubbing and per-tenant tracing — ready for the enterprise.',
+                text: 'SSO, role-based access, audited admin actions, PII scrubbing and per-tenant tracing - ready for the enterprise.',
                 icon: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />,
               },
             ].map((f) => (
@@ -172,12 +172,12 @@ export default function Landing(): React.JSX.Element {
               {
                 n: '02',
                 t: 'Ask in plain language',
-                d: 'Technicians ask questions the way they speak — by model, fault code, or procedure.',
+                d: 'Technicians ask questions the way they speak - by model, fault code, or procedure.',
               },
               {
                 n: '03',
                 t: 'Get a cited answer',
-                d: 'IKIP answers only from retrieved passages and shows the source — or abstains when unsure.',
+                d: 'IKIP answers only from retrieved passages and shows the source - or abstains when unsure.',
               },
             ].map((st) => (
               <div key={st.n} className={s.step}>
@@ -208,7 +208,7 @@ export default function Landing(): React.JSX.Element {
               },
               {
                 t: 'Per-tenant isolation',
-                d: 'Every query is scoped to your tenant_id — organizations never see each other.',
+                d: 'Every query is scoped to your tenant_id - organizations never see each other.',
                 icon: <path d="M12 2l8 4v6c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6z" />,
               },
               {
@@ -234,7 +234,7 @@ export default function Landing(): React.JSX.Element {
         <div className={s.container}>
           <h2 className={s.h2}>Put your equipment knowledge to work</h2>
           <p className={s.sectionLede}>
-            Sign in to your organization and start asking — every answer comes with its source.
+            Sign in to your organization and start asking - every answer comes with its source.
           </p>
           <Link className={`${s.btn} ${s.btnPrimary}`} href="/app">
             Open the app

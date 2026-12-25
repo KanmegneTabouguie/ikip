@@ -29,10 +29,10 @@ export async function GET(request: Request): Promise<NextResponse> {
   }
 
   if (!token) {
-    // Authenticated with Authentik, but no active IKIP membership — an org admin must add them
+    // Authenticated with Authentik, but no active IKIP membership - an org admin must add them
     // (/admin/users). One user belongs to exactly one organization.
     return NextResponse.json(
-      { detail: 'no IKIP organization for your account — ask an admin to add you' },
+      { detail: 'no IKIP organization for your account - ask an admin to add you' },
       { status: 403 },
     );
   }

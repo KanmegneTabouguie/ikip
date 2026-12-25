@@ -1,8 +1,8 @@
-/* IKIP marketing landing — design system from the UI-UX-Pro-Max skill:
+/* IKIP marketing landing - design system from the UI-UX-Pro-Max skill:
    Style: Minimalism & Swiss (clean, spacious, grid, high-contrast, geometric).
    Type:  JetBrains Mono (headings) + IBM Plex Sans (body).
    Color: knowledge-blue primary + amber CTA + slate neutrals; dark-mode aware.
-   Effects: subtle 200–250ms hovers, hairline borders, sharp shadows, clear hierarchy. */
+   Effects: subtle 200-250ms hovers, hairline borders, sharp shadows, clear hierarchy. */
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
 .page {

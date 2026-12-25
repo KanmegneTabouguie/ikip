@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # =============================================================================
-# remote-deploy.sh — runs ON THE BOX, piped in over Cloudflare Access SSH by
+# remote-deploy.sh - runs ON THE BOX, piped in over Cloudflare Access SSH by
 # .github/workflows/deploy.yml:  ssh … "bash -s -- <image-tag>" < deploy/remote-deploy.sh
 #
 # Rolls ikip-api to the given image tag, health-gates on /api/v1/health, and AUTO-ROLLS-BACK
 # to the previously-running image if the new one never goes healthy. Always exits non-zero
-# when the intended deploy failed — even if rollback restored service — so a bad deploy can
+# when the intended deploy failed - even if rollback restored service - so a bad deploy can
 # never report green.
 # =============================================================================
 set -euo pipefail
@@ -18,7 +18,7 @@ CONTAINER="ikip-api"
 cd "$APP_DIR"
 test -f .env.prod || { echo "❌ .env.prod missing in $APP_DIR"; exit 1; }
 
-# Capture the currently-running image tag BEFORE we change anything — the rollback target.
+# Capture the currently-running image tag BEFORE we change anything - the rollback target.
 # (The compose always pins a concrete tag, so splitting on the last ':' yields it.)
 PREV_IMAGE="$(docker inspect --format '{{.Config.Image}}' "$CONTAINER" 2>/dev/null || true)"
 PREV_TAG=""; [ -n "$PREV_IMAGE" ] && PREV_TAG="${PREV_IMAGE##*:}"
@@ -61,15 +61,15 @@ echo "❌ health gate FAILED for ${TAG}. Diagnostics:"
 docker logs "$CONTAINER" --tail 100 || true
 
 if [ -z "$PREV_TAG" ] || [ "$PREV_TAG" = "$TAG" ]; then
-  echo "⚠ no distinct previous image to roll back to (prev='${PREV_TAG:-none}') — left as-is."
+  echo "⚠ no distinct previous image to roll back to (prev='${PREV_TAG:-none}') - left as-is."
   exit 1
 fi
 
 echo "↩ rolling back to the previous image tag: ${PREV_TAG}"
 if roll "$PREV_TAG" && check_health; then
-  echo "✅ rolled back to ${PREV_TAG} — prod restored. The ${TAG} roll FAILED (see above)."
+  echo "✅ rolled back to ${PREV_TAG} - prod restored. The ${TAG} roll FAILED (see above)."
 else
-  echo "🔥 ROLLBACK to ${PREV_TAG} is ALSO unhealthy — manual intervention needed."
+  echo "🔥 ROLLBACK to ${PREV_TAG} is ALSO unhealthy - manual intervention needed."
   docker logs "$CONTAINER" --tail 100 || true
 fi
 exit 1   # the intended deploy failed → always red, even when rollback restored service
