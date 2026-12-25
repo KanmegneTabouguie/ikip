@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = Field(default=60, alias="JWT_EXPIRE_MINUTES")
     # Enables the dev-only token endpoint; must be False in prod.
     auth_dev_login: bool = Field(default=False, alias="AUTH_DEV_LOGIN")
+    # Shared secret the BFF presents to POST /api/v1/auth/resolve (identity→tenant lookup from
+    # app_user). When set, enables the resolver; the BFF holds the same value (IKIP_RESOLVE_SECRET).
+    resolve_secret: SecretStr | None = Field(default=None, alias="IKIP_RESOLVE_SECRET")
     rate_limit_per_minute: int = Field(default=120, alias="RATE_LIMIT_PER_MINUTE", ge=1)
     # Per-tenant rate limiting (ADR 0036 / #144). Off by default; when true, each tenant gets its
     # own token bucket at RATE_LIMIT_PER_MINUTE and /ask returns 429 + Retry-After once drained.
