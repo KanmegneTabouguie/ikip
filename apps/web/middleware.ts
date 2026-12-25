@@ -7,6 +7,9 @@ import type { NextRequest } from 'next/server';
 const SESSION_COOKIE = 'ikip_session';
 
 export function middleware(request: NextRequest): NextResponse {
+  // The marketing landing at `/` is public (anonymous visitors see the offer + a sign-in CTA).
+  if (request.nextUrl.pathname === '/') return NextResponse.next();
+
   if (request.cookies.get(SESSION_COOKIE)) return NextResponse.next();
 
   const { pathname, origin } = request.nextUrl;
