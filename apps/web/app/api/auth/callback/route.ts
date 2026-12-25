@@ -38,5 +38,5 @@ export async function GET(request: Request): Promise<NextResponse> {
   }
 
   await setSession(token, SESSION_TTL);
-  return NextResponse.redirect(new URL('/', url.origin));
+  return NextResponse.redirect(new URL('/app', url.origin));
 }
