@@ -1,0 +1,62 @@
+# =============================================================================
+# ikip — PROD deploy (owned by THIS repo; independent pipeline).
+# =============================================================================
+# ikip is a TENANT of the shared-infra stack on the Contabo box, but it ships and deploys
+# ITSELF: this file + ikip's own CD (.github/workflows/deploy.yml) are independent of the
+# shared-infra repo and of every other tenant (retrieva, ktayl-iam…). It only JOINS the
+# external `shared-infra-net` so Traefik can route to it (and so it can reach the shared
+# otel-collector by name, if OTEL_* points there).
+#
+# Only the BACKEND API runs on the box; the Next.js FRONTEND is on Vercel (0 box RAM).
+# Image: ghcr.io/kanmegnetabouguie/ikip-api:<sha|latest> (built by this repo's CD).
+#
+# IKIP's heavy dependencies are MANAGED / external and reached over the internet, not from
+# the box: Neon Postgres (DATABASE_URL), Cloudflare R2, Azure OpenAI, Langfuse. They are
+# configured purely through the sibling `deploy/.env.prod` (gitignored) — NEVER committed.
+#
+# Public API: https://ikip.kanmegne.com via Cloudflare Tunnel → traefik → this container.
+# The route is a FILE-provider entry in shared-infra (traefik/dynamic.prod/ikip.yml) — the
+# hardened box daemon can't serve Traefik's Docker provider, so label self-registration is
+# not usable there (same as the other tenants). Target: `ikip-api:8000`. See deploy/README.md.
+#
+# Deploy (independent of shared-infra):
+#   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod pull
+#   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d
+# =============================================================================
+
+services:
+  api:
+    image: ghcr.io/kanmegnetabouguie/ikip-api:${IKIP_API_TAG:-latest}
+    container_name: ikip-api
+    # All runtime config (managed-service creds + feature flags) comes from deploy/.env.prod.
+    # The app reads these directly via ikip_common.get_settings (fail-fast on missing required).
+    env_file:
+      - .env.prod
+    environment:
+      # Sensible prod defaults; override in .env.prod if needed.
+      - PORT=8000
+      - OTEL_SERVICE_NAME=ikip-api
+      - OTEL_RESOURCE_ATTRIBUTES=project=ikip,deployment.environment=prod
+      # Prod is real SSO (Entra ID), never the dev HS256 login.
+      - AUTH_DEV_LOGIN=false
+    mem_limit: 768m
+    mem_reservation: 384m
+    logging:
+      driver: "json-file"
+      options: { max-size: "10m", max-file: "3" }
+    networks: [shared-infra-net]
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/v1/health',timeout=4).status==200 else 1)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+networks:
+  shared-infra-net:
+    external: true

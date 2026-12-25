@@ -1,0 +1,30 @@
+# Keep the build context small + the image reproducible. The Dockerfile COPYs only
+# what it needs (root pyproject/uv.lock + workspace members), so excluding the rest
+# here just speeds the build and avoids cache busting on unrelated changes.
+.git
+.github
+**/node_modules
+**/.venv
+.venv
+.pnpm-store
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+**/.next
+**/dist
+**/*.tsbuildinfo
+eval-results
+site
+grafana
+load
+datasets
+docs
+tests
+# never ship local env / secrets into the build context
+.env
+.env.*
+!.env.example
+*.pem
+*.key
