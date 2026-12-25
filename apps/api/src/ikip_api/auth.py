@@ -104,3 +104,61 @@ def dev_token(req: DevTokenRequest) -> TokenResponse:
         expires_minutes=settings.jwt_expire_minutes,
     )
     return TokenResponse(access_token=token)
+
+
+# --- Identity → tenant resolution (the BFF's per-user login path) ------------------------
+# The BFF authenticates the user via OIDC (Authentik), then calls this with the user's email
+# and a shared secret. We look the email up in `app_user` (the per-tenant user store that org
+# admins manage via /admin/users) and mint the backend token with the REAL app_user.id — so the
+# frontend operates as that user, in their one org, with their role. A user belongs to exactly
+# one organization, so at most one active membership is expected.
+class ResolveRequest(BaseModel):
+    email: str
+
+
+class ResolveResponse(BaseModel):
+    access_token: str | None = None
+    token_type: str = "bearer"
+
+
+# Web session tokens live longer than the dev 60-min default (re-login on expiry is disruptive).
+_RESOLVE_TOKEN_MINUTES = 480
+
+
+@router.post("/auth/resolve", response_model=ResolveResponse, tags=["auth"])
+def resolve_identity(
+    req: ResolveRequest,
+    x_resolve_secret: Annotated[str | None, Header()] = None,
+) -> ResolveResponse:
+    from ikip_common.db import make_session_factory
+    from ikip_common.db.models import AccountStatus, AppUser
+    from sqlalchemy import select
+
+    settings = get_settings()
+    configured = settings.resolve_secret.get_secret_value() if settings.resolve_secret else ""
+    if not configured or x_resolve_secret != configured:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="forbidden")
+
+    with make_session_factory()() as session:
+        user = (
+            session.execute(
+                select(AppUser)
+                .where(
+                    AppUser.email == req.email,
+                    AppUser.account_status == AccountStatus.active,
+                )
+                .order_by(AppUser.created_at)
+            )
+            .scalars()
+            .first()
+        )
+
+    if user is None:
+        return ResolveResponse(access_token=None)  # no active org → BFF returns 403
+
+    token = encode_token(
+        Principal(user_id=user.id, tenant_id=user.tenant_id, role=user.role),
+        settings.jwt_secret.get_secret_value(),
+        expires_minutes=_RESOLVE_TOKEN_MINUTES,
+    )
+    return ResolveResponse(access_token=token)
