@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import AdminPage from '@/app/admin/page';
+import AdminPage from '@/app/(workspace)/admin/page';
 
 function response(body: unknown): Response {
   return new Response(JSON.stringify(body), {

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import Home from '@/app/app/page';
+import Home from '@/app/(workspace)/app/page';
 import type { AskResponse, RetrieveResponse } from '@/lib/types';
 
 afterEach(() => vi.restoreAllMocks());

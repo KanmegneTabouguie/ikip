@@ -20,6 +20,29 @@ export async function getSessionToken(): Promise<string | null> {
   return (await cookies()).get(SESSION_COOKIE)?.value ?? null;
 }
 
+export interface SessionPrincipal {
+  sub: string;
+  tenant_id: string;
+  role: string;
+}
+
+// Decode the session JWT's claims for UI purposes (nav gating, role chip). No signature
+// check needed: it's our own httpOnly cookie, and every API call re-validates at the backend.
+export async function getPrincipal(): Promise<SessionPrincipal | null> {
+  const token = await getSessionToken();
+  const payload = token?.split('.')[1];
+  if (!payload) return null;
+  try {
+    const json = Buffer.from(payload.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString(
+      'utf8',
+    );
+    const p = JSON.parse(json) as Record<string, unknown>;
+    return { sub: String(p.sub), tenant_id: String(p.tenant_id), role: String(p.role) };
+  } catch {
+    return null;
+  }
+}
+
 export async function clearSession(): Promise<void> {
   (await cookies()).delete(SESSION_COOKIE);
 }

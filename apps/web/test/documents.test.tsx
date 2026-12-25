@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import DocumentsPage from '@/app/documents/page';
+import DocumentsPage from '@/app/(workspace)/documents/page';
 
 const document = {
   id: 'd1',

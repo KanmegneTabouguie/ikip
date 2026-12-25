@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import EquipmentPage from '@/app/equipment/page';
+import EquipmentPage from '@/app/(workspace)/equipment/page';
 
 const item = {
   id: 'e1',
