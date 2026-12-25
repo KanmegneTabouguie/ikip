@@ -1,0 +1,233 @@
+name: Deploy (prod)
+
+# =============================================================================
+# CD — ikip-api → the Contabo box (shared-infra tenant).
+#
+# ikip is a TENANT of the shared stack: it builds and deploys ITSELF, independent of the
+# shared-infra repo and of every other tenant. Only the BACKEND API runs on the box; the
+# Next.js frontend is on Vercel (0 box RAM). The box has NO public SSH (ADR 0004:
+# Cloudflare-only) — this reaches it through the Cloudflare Access SSH route using an Access
+# SERVICE TOKEN, over the SINGLE-level host retrieva-deploy.kanmegne.com (Universal SSL only
+# covers one sub-domain level, so the 2-level ssh.int.* has no edge cert and fails the TLS
+# handshake from a runner).
+#
+# Pipeline (each stage gates the next):
+#   release-gate  re-run the REQUIRED release gates (safety-abstention + prompt-injection)
+#                 on the exact SHA — so even a manual workflow_dispatch can't ship an unsafe
+#                 build (the workflow_run trigger already means CI's full suite passed).
+#   build         buildx amd64 → ghcr.io/kanmegnetabouguie/ikip-api:<sha>+:latest, with
+#                 provenance + SBOM attestations · syft SBOM artifact · Trivy scan (blocks on
+#                 HIGH/CRITICAL) · cosign keyless signature (OIDC).
+#   deploy        Cloudflare Access SSH → remote-deploy.sh: pull → up -d → /api/v1/health gate
+#                 → auto-rollback to the previous image if unhealthy.
+#   smoke         public GET https://ikip.kanmegne.com/api/v1/health must be 200 "ok".
+#
+# TRIGGERS: workflow_run (after "CI" succeeds on a push to main = auto-deploy on merge),
+#           and manual workflow_dispatch (optionally a specific ref/sha to deploy).
+#
+# ─── Required repo SECRETS (reuse the other tenants' values — same box, user, Access app) ───
+#   CF_ACCESS_CLIENT_ID      Cloudflare Access service-token Client-Id   (ci_deploy_ssh app)
+#   CF_ACCESS_CLIENT_SECRET  Cloudflare Access service-token Client-Secret
+#   BOX_SSH_PRIVATE_KEY      Private key of the box `deploy` user (OpenSSH, no passphrase)
+# ─── Optional repo VARIABLES (sane defaults below) ───
+#   BOX_SSH_HOST (default retrieva-deploy.kanmegne.com) · BOX_SSH_USER (default deploy)
+#   PUBLIC_HEALTH_URL (default https://ikip.kanmegne.com/api/v1/health)
+# The box must already hold ~/ikip/.env.prod (managed-service creds — see deploy/.env.prod.example)
+# and the public route must be wired in shared-infra (traefik/dynamic.prod/ikip.yml). See deploy/README.md.
+# =============================================================================
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git SHA/ref to build & deploy (default: current main)"
+        required: false
+        default: ""
+
+concurrency:
+  group: ikip-prod-deploy        # serialise deploys to the one box
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write                # push to ghcr
+  id-token: write                # cosign keyless signing (OIDC)
+
+env:
+  IMAGE: ghcr.io/kanmegnetabouguie/ikip-api
+
+jobs:
+  # ── Stage 1: release gate ──────────────────────────────────────────────────
+  release-gate:
+    name: Release gate (safety + injection)
+    runs-on: ubuntu-latest
+    # On the CI-driven path, only proceed when CI actually PASSED on a push to main (not a PR run).
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    outputs:
+      sha: ${{ steps.vars.outputs.sha }}
+    steps:
+      - name: Resolve target SHA
+        id: vars
+        run: echo "sha=${{ github.event.inputs.ref || github.event.workflow_run.head_sha || github.sha }}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.vars.outputs.sha }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Install workspace (+ graph runtime for the answer flow)
+        run: uv sync --group embeddings
+
+      - name: Critical safety-abstention suite (must be 100%)
+        run: uv run --group embeddings pytest packages/common/tests/test_safety_suite.py -q
+
+      - name: Prompt-injection & malicious-document defenses
+        run: uv run --group embeddings pytest packages/common/tests/test_injection.py -q
+
+      - name: Safety gate report (exit 1 blocks release)
+        run: uv run --group embeddings python -m ikip_common.eval safety
+
+  # ── Stage 2: build · SBOM · scan · sign ────────────────────────────────────
+  build:
+    name: Build, scan & sign the image
+    runs-on: ubuntu-latest
+    needs: release-gate
+    outputs:
+      sha: ${{ needs.release-gate.outputs.sha }}
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-gate.outputs.sha }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to ghcr
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & push (amd64) with provenance + SBOM attestations
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ needs.release-gate.outputs.sha }}
+            ${{ env.IMAGE }}:latest
+          provenance: true
+          sbom: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Generate SBOM (SPDX) artifact
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sudo sh -s -- -b /usr/local/bin
+          syft "${IMAGE}@${{ steps.build.outputs.digest }}" -o spdx-json=sbom.spdx.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ needs.release-gate.outputs.sha }}
+          path: sbom.spdx.json
+          retention-days: 90
+
+      - name: Trivy image scan (blocks on HIGH/CRITICAL)
+        run: |
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin
+          trivy image --no-progress --ignore-unfixed \
+            --severity HIGH,CRITICAL --exit-code 1 \
+            "${IMAGE}@${{ steps.build.outputs.digest }}"
+
+      - name: Sign the image (cosign keyless)
+        run: |
+          curl -sSfL https://github.com/sigstore/cosign/releases/latest/download/cosign-linux-amd64 -o /usr/local/bin/cosign
+          sudo chmod +x /usr/local/bin/cosign
+          cosign sign --yes "${IMAGE}@${{ steps.build.outputs.digest }}"
+
+  # ── Stage 3: deploy (health gate + auto-rollback, on the box) ──────────────
+  deploy:
+    name: Roll ikip-api forward on the box
+    runs-on: ubuntu-latest
+    needs: build
+    outputs:
+      sha: ${{ needs.build.outputs.sha }}
+    env:
+      BOX_SSH_HOST: ${{ vars.BOX_SSH_HOST || 'retrieva-deploy.kanmegne.com' }}
+      BOX_SSH_USER: ${{ vars.BOX_SSH_USER || 'deploy' }}
+      # cloudflared reads the Access service token from these for `access ssh`.
+      TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+      TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+      DEPLOY_TAG: ${{ needs.build.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.sha }}
+
+      - name: Install cloudflared
+        run: |
+          curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /usr/local/bin/cloudflared
+          sudo chmod +x /usr/local/bin/cloudflared
+          cloudflared --version
+
+      - name: Set up the box deploy SSH key
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.BOX_SSH_PRIVATE_KEY }}" > ~/.ssh/box_deploy
+          chmod 600 ~/.ssh/box_deploy
+
+      - name: Deploy (ship compose + pull + health gate + auto-rollback) over Cloudflare Access
+        run: |
+          set -euo pipefail
+          SSH_OPTS=(
+            -o StrictHostKeyChecking=accept-new
+            -o ConnectTimeout=30
+            -o IdentitiesOnly=yes          # use ONLY box_deploy (not runner agent/default keys)
+            -o BatchMode=yes               # publickey only — no password/interactive fallback
+            -o ProxyCommand="cloudflared access ssh --hostname %h"
+            -i ~/.ssh/box_deploy
+          )
+          TARGET="${BOX_SSH_USER}@${BOX_SSH_HOST}"
+          echo "▶ ikip-api:${DEPLOY_TAG} → ${TARGET} (via Cloudflare Access)"
+          ssh "${SSH_OPTS[@]}" "$TARGET" 'mkdir -p ~/ikip'
+          scp "${SSH_OPTS[@]}" deploy/docker-compose.prod.yml "$TARGET:ikip/docker-compose.prod.yml"
+          # DEPLOY_TAG expands locally (safe git sha) → passed as the remote script's $1.
+          # shellcheck disable=SC2029
+          ssh "${SSH_OPTS[@]}" "$TARGET" "bash -s -- '${DEPLOY_TAG}'" < deploy/remote-deploy.sh
+
+  # ── Stage 4: public smoke test ─────────────────────────────────────────────
+  smoke:
+    name: Smoke test (public health)
+    runs-on: ubuntu-latest
+    needs: deploy
+    steps:
+      - name: GET /api/v1/health through the public edge
+        env:
+          HEALTH_URL: ${{ vars.PUBLIC_HEALTH_URL || 'https://ikip.kanmegne.com/api/v1/health' }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 10); do
+            code=$(curl -s -o /tmp/h.json -w '%{http_code}' --max-time 10 "$HEALTH_URL" || true)
+            if [ "$code" = "200" ] && grep -q '"status":"ok"' /tmp/h.json; then
+              echo "✅ public health OK: $(cat /tmp/h.json)"; exit 0
+            fi
+            echo "… attempt $i: HTTP ${code:-none}"; sleep 6
+          done
+          echo "❌ public health never returned 200 ok"; cat /tmp/h.json 2>/dev/null || true; exit 1
+
+      - name: Summary
+        if: always()
+        run: echo "Deployed ikip-api:${{ needs.deploy.outputs.sha || github.sha }} → box" >> "$GITHUB_STEP_SUMMARY"

@@ -19,6 +19,8 @@ dist/
 .env
 .env.*
 !.env.example
+!*.env.prod.example
+!.env.prod.example
 *.pem
 *.key
 
