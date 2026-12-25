@@ -21,7 +21,8 @@ export async function GET(request: Request): Promise<NextResponse> {
   let token: string | null;
   try {
     const claims = await exchangeCode(code);
-    if (!claims.email) return NextResponse.json({ detail: 'no email in identity' }, { status: 400 });
+    if (!claims.email)
+      return NextResponse.json({ detail: 'no email in identity' }, { status: 400 });
     token = await resolveIdentity(claims.email);
   } catch (e) {
     return NextResponse.json({ detail: `login failed: ${String(e)}` }, { status: 502 });
