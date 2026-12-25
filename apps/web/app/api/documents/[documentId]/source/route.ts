@@ -9,9 +9,9 @@ interface SourceUrlBody {
 // short-lived R2 URL; the BFF consumes it server-side, avoiding browser CORS.
 export async function GET(
   _request: Request,
-  context: { params: Promise<{ versionId: string }> },
+  context: { params: Promise<{ documentId: string }> },
 ): Promise<Response> {
-  const { versionId } = await context.params;
+  const { documentId: versionId } = await context.params;
   if (!/^[0-9a-fA-F-]{36}$/.test(versionId)) {
     return Response.json({ detail: 'invalid version id' }, { status: 400 });
   }
