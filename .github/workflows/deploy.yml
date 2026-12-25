@@ -1,19 +1,19 @@
 name: Deploy (prod)
 
 # =============================================================================
-# CD — ikip-api → the Contabo box (shared-infra tenant).
+# CD - ikip-api → the Contabo box (shared-infra tenant).
 #
 # ikip is a TENANT of the shared stack: it builds and deploys ITSELF, independent of the
 # shared-infra repo and of every other tenant. Only the BACKEND API runs on the box; the
 # Next.js frontend is on Vercel (0 box RAM). The box has NO public SSH (ADR 0004:
-# Cloudflare-only) — this reaches it through the Cloudflare Access SSH route using an Access
+# Cloudflare-only) - this reaches it through the Cloudflare Access SSH route using an Access
 # SERVICE TOKEN, over the SINGLE-level host retrieva-deploy.kanmegne.com (Universal SSL only
 # covers one sub-domain level, so the 2-level ssh.int.* has no edge cert and fails the TLS
 # handshake from a runner).
 #
 # Pipeline (each stage gates the next):
 #   release-gate  re-run the REQUIRED release gates (safety-abstention + prompt-injection)
-#                 on the exact SHA — so even a manual workflow_dispatch can't ship an unsafe
+#                 on the exact SHA - so even a manual workflow_dispatch can't ship an unsafe
 #                 build (the workflow_run trigger already means CI's full suite passed).
 #   build         buildx amd64 → ghcr.io/kanmegnetabouguie/ikip-api:<sha>+:latest, with
 #                 provenance + SBOM attestations · syft SBOM artifact · Trivy scan (blocks on
@@ -25,14 +25,14 @@ name: Deploy (prod)
 # TRIGGERS: workflow_run (after "CI" succeeds on a push to main = auto-deploy on merge),
 #           and manual workflow_dispatch (optionally a specific ref/sha to deploy).
 #
-# ─── Required repo SECRETS (reuse the other tenants' values — same box, user, Access app) ───
+# ─── Required repo SECRETS (reuse the other tenants' values - same box, user, Access app) ───
 #   CF_ACCESS_CLIENT_ID      Cloudflare Access service-token Client-Id   (ci_deploy_ssh app)
 #   CF_ACCESS_CLIENT_SECRET  Cloudflare Access service-token Client-Secret
 #   BOX_SSH_PRIVATE_KEY      Private key of the box `deploy` user (OpenSSH, no passphrase)
 # ─── Optional repo VARIABLES (sane defaults below) ───
 #   BOX_SSH_HOST (default retrieva-deploy.kanmegne.com) · BOX_SSH_USER (default deploy)
 #   PUBLIC_HEALTH_URL (default https://ikip.kanmegne.com/api/v1/health)
-# The box must already hold ~/ikip/.env.prod (managed-service creds — see deploy/.env.prod.example)
+# The box must already hold ~/ikip/.env.prod (managed-service creds - see deploy/.env.prod.example)
 # and the public route must be wired in shared-infra (traefik/dynamic.prod/ikip.yml). See deploy/README.md.
 # =============================================================================
 
@@ -196,7 +196,7 @@ jobs:
             -o StrictHostKeyChecking=accept-new
             -o ConnectTimeout=30
             -o IdentitiesOnly=yes          # use ONLY box_deploy (not runner agent/default keys)
-            -o BatchMode=yes               # publickey only — no password/interactive fallback
+            -o BatchMode=yes               # publickey only - no password/interactive fallback
             -o ProxyCommand="cloudflared access ssh --hostname %h"
             -i ~/.ssh/box_deploy
           )

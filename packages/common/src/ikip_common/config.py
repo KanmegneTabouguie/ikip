@@ -1,10 +1,10 @@
 """Typed, 12-factor configuration for IKIP (Story 1.2).
 
-All backend connections come from the environment / `.env` — never hard-coded.
+All backend connections come from the environment / `.env` - never hard-coded.
 Required values missing -> fail fast at load with a clear error (no silent defaults
 for credentials). Secrets are typed as `SecretStr` so they never appear in logs/repr.
 
-Backends (all managed by default — ADR 0012/0014/0015/0009/0013):
+Backends (all managed by default - ADR 0012/0014/0015/0009/0013):
   - DATABASE_URL        Neon Postgres + pgvector
   - R2_*                Cloudflare R2 (S3-compatible object storage)
   - REDIS_URL           Redis Cloud / Docker (cache + job queue)
@@ -61,13 +61,13 @@ class Settings(BaseSettings):
     # Hard spend ceiling per tenant in USD (ADR 0034 / prod-readiness #146). 0 = disabled (no cap);
     # a positive value builds an enforcing BudgetLedger that refuses new paid work past the cap.
     budget_cap_usd: float = Field(default=0.0, alias="IKIP_BUDGET_CAP_USD", ge=0)
-    # Agentic query decomposition at /ask (ADR 0033 / Story 10.5). DEFAULT ON — the gate passed
-    # across three golds (EN n=9/n=18 + FR n=12: answer_correctness +0.22–0.30, context_recall up
+    # Agentic query decomposition at /ask (ADR 0033 / Story 10.5). DEFAULT ON - the gate passed
+    # across three golds (EN n=9/n=18 + FR n=12: answer_correctness +0.22-0.30, context_recall up
     # to 1.0; MISSION-050/051/052). Self-gates per query: a single-ask question skips the fan-out
     # (and most of the cost); only the cheap split-classification call runs on every query, the
     # multi-part fan-out (~+50% cost) only when it's actually compound. The flag stays as the
     # per-tenant kill-switch (AGENT_DECOMPOSE=false). Cost note: a cheaper/faster split model is the
-    # next measured optimization (not a keyword heuristic — that could silently erode the win).
+    # next measured optimization (not a keyword heuristic - that could silently erode the win).
     agent_decompose: bool = Field(default=True, alias="AGENT_DECOMPOSE")
     # Comma-separated Entra/OIDC subject UUIDs allowed to operate across tenants.
     # This capability is deliberately independent from tenant roles.
@@ -86,12 +86,12 @@ class Settings(BaseSettings):
     langfuse_public_key: SecretStr | None = Field(default=None, alias="LANGFUSE_PUBLIC_KEY")
     langfuse_secret_key: SecretStr | None = Field(default=None, alias="LANGFUSE_SECRET_KEY")
     # Data governance (Story 5.4 AC4, NFR16): when False (default), traces carry only IDs
-    # + metadata — never raw prompts or retrieved document content. Enable deliberately.
+    # + metadata - never raw prompts or retrieved document content. Enable deliberately.
     telemetry_capture_content: bool = Field(default=False, alias="TELEMETRY_CAPTURE_CONTENT")
     # Infra metrics via OTel → Grafana Cloud (Story 5.6, ADR 0013). When the OTLP endpoint
     # is set, the API exports request latency / error / cost metrics via OTLP; else no-op.
     # headers = the OTLP auth (Grafana Cloud's "Authorization=Basic <base64>"). These are
-    # bridged into the process env (build_metrics) so the OTel SDK picks them up — so they
+    # bridged into the process env (build_metrics) so the OTel SDK picks them up - so they
     # work from `.env`, not just from exported shell vars.
     otel_exporter_otlp_endpoint: str | None = Field(
         default=None, alias="OTEL_EXPORTER_OTLP_ENDPOINT"
@@ -114,7 +114,7 @@ class Settings(BaseSettings):
     )
     # Embedding vector dimension. `text-embedding-3-small` is reduced to 512 via
     # Matryoshka so vectors fit Neon's storage budget (ADR 0020 / ADR 0015). This
-    # is baked into the pgvector column type (`vector(512)`) — changing it is a
+    # is baked into the pgvector column type (`vector(512)`) - changing it is a
     # migration + versioned re-embedding, not a hot toggle.
     embedding_dimensions: int = Field(default=512, alias="EMBEDDING_DIMENSIONS")
     # Max texts per embeddings API call. Keep small on low Azure tiers (S0) to stay

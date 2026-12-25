@@ -1,8 +1,8 @@
-// OIDC (Authentik) — authorization-code flow for the BFF. Server-side only.
+// OIDC (Authentik) - authorization-code flow for the BFF. Server-side only.
 // Authentik's authorize/token endpoints are global (not under the app slug); the app is
 // identified by client_id. We trust tokens returned from the token endpoint over TLS
 // (confidential client, server-to-server), so we read id_token claims without re-verifying
-// the RS256 signature — standard for the code flow with a confidential client.
+// the RS256 signature - standard for the code flow with a confidential client.
 
 const BASE = process.env.OIDC_BASE_URL ?? 'https://auth.kanmegne.com';
 const CLIENT_ID = process.env.OIDC_CLIENT_ID ?? '';

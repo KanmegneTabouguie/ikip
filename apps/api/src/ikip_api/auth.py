@@ -1,10 +1,10 @@
 """FastAPI auth wiring (Story 1.6).
 
-- `CurrentPrincipal` — dependency that extracts + validates the bearer token and
+- `CurrentPrincipal` - dependency that extracts + validates the bearer token and
   returns a `Principal` (401 on missing/invalid). Authorizes every request and
   binds it to a tenant (authorize-before-retrieve, FR21).
-- `require_role(min_role)` — dependency factory for RBAC (403 if under-privileged).
-- `POST /api/v1/auth/dev-token` — DEV-ONLY (guarded by AUTH_DEV_LOGIN) token minting
+- `require_role(min_role)` - dependency factory for RBAC (403 if under-privileged).
+- `POST /api/v1/auth/dev-token` - DEV-ONLY (guarded by AUTH_DEV_LOGIN) token minting
   for local accounts; prod replaces this with Microsoft Entra ID (OIDC) validation.
 """
 
@@ -109,7 +109,7 @@ def dev_token(req: DevTokenRequest) -> TokenResponse:
 # --- Identity → tenant resolution (the BFF's per-user login path) ------------------------
 # The BFF authenticates the user via OIDC (Authentik), then calls this with the user's email
 # and a shared secret. We look the email up in `app_user` (the per-tenant user store that org
-# admins manage via /admin/users) and mint the backend token with the REAL app_user.id — so the
+# admins manage via /admin/users) and mint the backend token with the REAL app_user.id - so the
 # frontend operates as that user, in their one org, with their role. A user belongs to exactly
 # one organization, so at most one active membership is expected.
 class ResolveRequest(BaseModel):
