@@ -29,7 +29,7 @@ export function FeedbackBar({ messageId }: { messageId: string }): React.JSX.Ele
   if (sent) {
     return (
       <p className="feedback feedback--done" data-testid="feedback-done" role="status">
-        Thanks — recorded ({sent}).
+        Thanks - recorded ({sent}).
       </p>
     );
   }

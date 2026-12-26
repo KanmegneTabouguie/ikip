@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 
 import type { PlatformOrganization } from '@/lib/types';
@@ -8,6 +7,7 @@ import type { PlatformOrganization } from '@/lib/types';
 export default function PlatformPage(): React.JSX.Element {
   const [organizations, setOrganizations] = useState<PlatformOrganization[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async (): Promise<void> => {
     const response = await fetch('/api/platform/organizations');
@@ -16,9 +16,12 @@ export default function PlatformPage(): React.JSX.Element {
   }, []);
 
   useEffect(() => {
-    void refresh().catch((reason: unknown) =>
-      setError(reason instanceof Error ? reason.message : 'request failed'),
-    );
+    setLoading(true);
+    void refresh()
+      .catch((reason: unknown) =>
+        setError(reason instanceof Error ? reason.message : 'request failed'),
+      )
+      .finally(() => setLoading(false));
   }, [refresh]);
 
   async function createOrganization(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -38,7 +41,7 @@ export default function PlatformPage(): React.JSX.Element {
 
   async function deleteOrganization(organization: PlatformOrganization): Promise<void> {
     const expectedName = window.prompt(
-      `Permanent deletion cannot be undone. Type “${organization.name}” to confirm.`,
+      `Permanent deletion cannot be undone. Type "${organization.name}" to confirm.`,
     );
     if (expectedName !== organization.name) return;
     const query = new URLSearchParams({ expected_name: expectedName });
@@ -52,7 +55,6 @@ export default function PlatformPage(): React.JSX.Element {
 
   return (
     <main className="shell library">
-      <Link href="/">← Application</Link>
       <h1>Platform operations</h1>
       <p className="sub">
         Cross-tenant organization lifecycle. Access requires a separately configured platform
@@ -63,23 +65,65 @@ export default function PlatformPage(): React.JSX.Element {
           {error}
         </p>
       ) : null}
-      <h2>Create organization</h2>
-      <form className="equipment-form" onSubmit={(event) => void createOrganization(event)}>
-        <input aria-label="Organization name" name="name" required />
-        <input aria-label="Initial admin email" name="admin_email" type="email" required />
-        <button type="submit">Create organization</button>
-      </form>
+
+      <section className="card">
+        <h2>Create organization</h2>
+        <form className="equipment-form" onSubmit={(event) => void createOrganization(event)}>
+          <input
+            aria-label="Organization name"
+            name="name"
+            placeholder="Organization name"
+            required
+          />
+          <input
+            aria-label="Initial admin email"
+            name="admin_email"
+            type="email"
+            placeholder="admin@org.com"
+            required
+          />
+          <button type="submit">Create organization</button>
+        </form>
+      </section>
+
       <h2>Organizations</h2>
-      <ul className="document-list">
-        {organizations.map((organization) => (
-          <li key={organization.id}>
-            <span>{organization.name}</span>
-            <button className="danger" onClick={() => void deleteOrganization(organization)}>
-              Permanently delete
-            </button>
-          </li>
-        ))}
-      </ul>
+      {loading ? (
+        <div className="skeleton-list" aria-busy="true">
+          <span className="skeleton" />
+          <span className="skeleton" />
+        </div>
+      ) : organizations.length === 0 ? (
+        <p className="empty-row">No organizations yet.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Organization</th>
+                <th aria-label="actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {organizations.map((organization) => (
+                <tr key={organization.id}>
+                  <td>
+                    <strong>{organization.name}</strong>
+                  </td>
+                  <td className="row-actions">
+                    <button
+                      className="danger"
+                      type="button"
+                      onClick={() => void deleteOrganization(organization)}
+                    >
+                      Permanently delete
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </main>
   );
 }

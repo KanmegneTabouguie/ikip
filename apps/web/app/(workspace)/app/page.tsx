@@ -6,7 +6,16 @@ import { AnswerPanel } from '@/components/AnswerPanel';
 import { SearchResults } from '@/components/SearchResults';
 import type { AskResponse, RetrieveResponse, SearchMode } from '@/lib/types';
 
-type Tab = 'ask' | 'search';
+type Turn =
+  | { kind: 'user'; text: string }
+  | { kind: 'answer'; answer: AskResponse }
+  | { kind: 'results'; results: RetrieveResponse };
+
+const EXAMPLES = [
+  'What does fault code E42 mean?',
+  'How do I reset the HX-200 compressor?',
+  'What is the torque spec for the pump housing bolts?',
+];
 
 export default function Home(): React.JSX.Element {
   const [query, setQuery] = useState('');
@@ -14,40 +23,41 @@ export default function Home(): React.JSX.Element {
   const [currentOnly, setCurrentOnly] = useState(true);
   const [equipmentModel, setEquipmentModel] = useState('');
   const [revision, setRevision] = useState('');
-  const [tab, setTab] = useState<Tab>('ask');
+  const [showOptions, setShowOptions] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [answer, setAnswer] = useState<AskResponse | null>(null);
-  const [results, setResults] = useState<RetrieveResponse | null>(null);
+  const [turns, setTurns] = useState<Turn[]>([]);
 
-  async function run(which: Tab): Promise<void> {
-    if (query.trim() === '') return;
+  async function run(which: 'ask' | 'search'): Promise<void> {
+    const q = query.trim();
+    if (q === '') return;
     setLoading(true);
     setError(null);
-    setTab(which);
-    setAnswer(null);
-    setResults(null);
+    setTurns((t) => [...t, { kind: 'user', text: q }]);
+    setQuery('');
     try {
       if (which === 'ask') {
         const resp = await fetch('/api/ask', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            query,
+            query: q,
             equipment_model: equipmentModel || null,
             revision: revision || null,
           }),
         });
         if (!resp.ok) throw new Error(`ask failed (${resp.status})`);
-        setAnswer((await resp.json()) as AskResponse);
+        const answer = (await resp.json()) as AskResponse;
+        setTurns((t) => [...t, { kind: 'answer', answer }]);
       } else {
         const resp = await fetch('/api/retrieve', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query, mode, current_only: currentOnly }),
+          body: JSON.stringify({ query: q, mode, current_only: currentOnly }),
         });
         if (!resp.ok) throw new Error(`search failed (${resp.status})`);
-        setResults((await resp.json()) as RetrieveResponse);
+        const results = (await resp.json()) as RetrieveResponse;
+        setTurns((t) => [...t, { kind: 'results', results }]);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'request failed');
@@ -56,93 +66,158 @@ export default function Home(): React.JSX.Element {
     }
   }
 
+  const empty = turns.length === 0;
+
   return (
-    <main className="shell">
-      <h1>IKIP — Technician Assistant</h1>
-      <p className="sub">Ask a question or search the equipment documentation.</p>
+    <main className="chat">
+      <div className="chat-head">
+        <h1>Technician Assistant</h1>
+        <p className="sub">Grounded, cited answers from your equipment documentation.</p>
+      </div>
+
+      <div className="chat-log" aria-live="polite">
+        {empty ? (
+          <div className="empty-state">
+            <p className="empty-title">Ask anything about your equipment</p>
+            <p className="empty-sub">
+              Every answer is grounded in your manuals and shows its source, or abstains.
+            </p>
+            <div className="example-chips">
+              {EXAMPLES.map((ex) => (
+                <button
+                  key={ex}
+                  type="button"
+                  className="chip"
+                  onClick={() => setQuery(ex)}
+                  disabled={loading}
+                >
+                  {ex}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {turns.map((turn, i) =>
+          turn.kind === 'user' ? (
+            <div key={i} className="msg msg--user">
+              <div className="bubble">{turn.text}</div>
+            </div>
+          ) : turn.kind === 'answer' ? (
+            <div key={i} className="msg msg--assistant">
+              <AnswerPanel answer={turn.answer} messageId={turn.answer.message_id ?? undefined} />
+            </div>
+          ) : (
+            <div key={i} className="msg msg--assistant">
+              <SearchResults results={turn.results} />
+            </div>
+          ),
+        )}
+
+        {loading ? (
+          <div className="msg msg--assistant">
+            <div className="typing" aria-label="working">
+              <span />
+              <span />
+              <span />
+            </div>
+          </div>
+        ) : null}
+        {error ? (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
 
       <form
-        className="query-form"
+        className="composer"
         onSubmit={(e) => {
           e.preventDefault();
           void run('ask');
         }}
       >
-        <textarea
-          aria-label="question"
-          placeholder="e.g. What does fault code E42 mean?"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          rows={2}
-        />
+        {showOptions ? (
+          <div className="filters">
+            <label>
+              Search mode
+              <select
+                aria-label="search mode"
+                value={mode}
+                onChange={(e) => setMode(e.target.value as SearchMode)}
+              >
+                <option value="hybrid">Hybrid</option>
+                <option value="lexical">Keyword</option>
+                <option value="vector">Semantic</option>
+              </select>
+            </label>
+            <label>
+              Equipment model
+              <input
+                aria-label="equipment model"
+                value={equipmentModel}
+                onChange={(e) => setEquipmentModel(e.target.value)}
+                placeholder="optional"
+              />
+            </label>
+            <label>
+              Revision
+              <input
+                aria-label="revision"
+                value={revision}
+                onChange={(e) => setRevision(e.target.value)}
+                placeholder="optional"
+              />
+            </label>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={currentOnly}
+                onChange={(e) => setCurrentOnly(e.target.checked)}
+              />
+              Current versions only
+            </label>
+          </div>
+        ) : null}
 
-        <div className="filters">
-          <label>
-            Search mode
-            <select
-              aria-label="search mode"
-              value={mode}
-              onChange={(e) => setMode(e.target.value as SearchMode)}
+        <div className="composer-row">
+          <textarea
+            aria-label="question"
+            placeholder="Ask a question, or search the docs…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                void run('ask');
+              }
+            }}
+            rows={1}
+          />
+          <div className="composer-actions">
+            <button
+              type="button"
+              className="icon-toggle"
+              aria-label="toggle options"
+              aria-pressed={showOptions}
+              onClick={() => setShowOptions((v) => !v)}
             >
-              <option value="hybrid">Hybrid</option>
-              <option value="lexical">Keyword</option>
-              <option value="vector">Semantic</option>
-            </select>
-          </label>
-          <label>
-            Equipment model
-            <input
-              aria-label="equipment model"
-              value={equipmentModel}
-              onChange={(e) => setEquipmentModel(e.target.value)}
-              placeholder="optional"
-            />
-          </label>
-          <label>
-            Revision
-            <input
-              aria-label="revision"
-              value={revision}
-              onChange={(e) => setRevision(e.target.value)}
-              placeholder="optional"
-            />
-          </label>
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              checked={currentOnly}
-              onChange={(e) => setCurrentOnly(e.target.checked)}
-            />
-            Current versions only
-          </label>
-        </div>
-
-        <div className="actions">
-          <button type="submit" disabled={loading || query.trim() === ''}>
-            Ask assistant
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            disabled={loading || query.trim() === ''}
-            onClick={() => void run('search')}
-          >
-            Search passages
-          </button>
+              Options
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={loading || query.trim() === ''}
+              onClick={() => void run('search')}
+            >
+              Search passages
+            </button>
+            <button type="submit" disabled={loading || query.trim() === ''}>
+              Ask assistant
+            </button>
+          </div>
         </div>
       </form>
-
-      {loading ? <p className="status">Working…</p> : null}
-      {error ? (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      ) : null}
-
-      {tab === 'ask' && answer ? (
-        <AnswerPanel answer={answer} messageId={answer.message_id ?? undefined} />
-      ) : null}
-      {tab === 'search' && results ? <SearchResults results={results} /> : null}
     </main>
   );
 }

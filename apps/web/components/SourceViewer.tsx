@@ -9,7 +9,7 @@ import { PdfRegionViewer, type PdfRegion } from './PdfRegionViewer';
 /**
  * In-app document viewer at the cited page (Story 4.5 AC1/AC4). Fetches a short-lived
  * presigned URL (authorize-before-serve) and renders the source in an <iframe> jumped to
- * `#page=N` — the browser's PDF engine honors the anchor for PDF sources; text/HTML just
+ * `#page=N` - the browser's PDF engine honors the anchor for PDF sources; text/HTML just
  * opens. Region *highlight* (AC2) is deferred: it needs per-chunk bounding boxes captured
  * at extraction time, which we don't store yet.
  */
