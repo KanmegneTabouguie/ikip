@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import PlatformPage from '@/app/platform/page';
+import PlatformPage from '@/app/(workspace)/platform/page';
 
 function response(body: unknown, status = 200): Response {
   return new Response(body === null ? null : JSON.stringify(body), {
