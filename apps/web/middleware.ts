@@ -2,13 +2,13 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 // Gate the whole app behind an authenticated session. Unauthenticated page navigations are
-// redirected to the Authentik login; unauthenticated API calls get a clean 401 (so the client
+// redirected to SSO; unauthenticated API calls get a clean 401 (so the client
 // can prompt re-login). The OIDC routes + static assets are excluded via the matcher below.
 const SESSION_COOKIE = 'ikip_session';
 
 export function middleware(request: NextRequest): NextResponse {
   // The marketing landing at `/` is public (anonymous visitors see the offer + a sign-in CTA).
-  if (request.nextUrl.pathname === '/') return NextResponse.next();
+  if (['/', '/access', '/register'].includes(request.nextUrl.pathname)) return NextResponse.next();
 
   if (request.cookies.get(SESSION_COOKIE)) return NextResponse.next();
 

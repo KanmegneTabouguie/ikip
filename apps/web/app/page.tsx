@@ -48,7 +48,7 @@ export default function Landing(): React.JSX.Element {
             <a className={`${s.navLink} ${s.navLinksText}`} href="#trust">
               Security
             </a>
-            <Link className={`${s.btn} ${s.btnPrimary}`} href="/app">
+            <Link className={`${s.btn} ${s.btnPrimary}`} href="/access">
               Open the app
             </Link>
           </nav>
@@ -68,12 +68,12 @@ export default function Landing(): React.JSX.Element {
               documentation and answers from it - or abstains. No hallucinated manuals.
             </p>
             <div className={s.ctaRow}>
-              <Link className={`${s.btn} ${s.btnPrimary}`} href="/app">
+              <Link className={`${s.btn} ${s.btnPrimary}`} href="/access">
                 Open the app
               </Link>
-              <a className={`${s.btn} ${s.btnGhost}`} href="#how">
-                See how it works
-              </a>
+              <Link className={`${s.btn} ${s.btnGhost}`} href="/register">
+                Register your organization
+              </Link>
             </div>
             <p className={s.trustLine}>
               <Icon path={<path d="M20 6 9 17l-5-5" />} />
@@ -196,8 +196,8 @@ export default function Landing(): React.JSX.Element {
           <p className={s.kicker}>Security &amp; governance</p>
           <h2 className={s.h2}>Enterprise-ready, tenant-isolated</h2>
           <p className={s.sectionLede}>
-            Authentication is SSO (Authentik / Entra); authorization and tenancy live in IKIP, so
-            every request is bound to the user&apos;s organization and role.
+            Authentication is SSO; authorization and tenancy live in IKIP, so every request is bound
+            to the user&apos;s organization and role.
           </p>
           <div className={s.trustGrid}>
             {[
@@ -236,7 +236,7 @@ export default function Landing(): React.JSX.Element {
           <p className={s.sectionLede}>
             Sign in to your organization and start asking - every answer comes with its source.
           </p>
-          <Link className={`${s.btn} ${s.btnPrimary}`} href="/app">
+          <Link className={`${s.btn} ${s.btnPrimary}`} href="/access">
             Open the app
           </Link>
         </div>

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { readAnswer } from '@/lib/readAnswer';
 import { AnswerPanel } from '@/components/AnswerPanel';
 import { SearchResults } from '@/components/SearchResults';
 import type { AskResponse, RetrieveResponse, SearchMode } from '@/lib/types';
@@ -26,6 +27,8 @@ export default function Home(): React.JSX.Element {
   const [showOptions, setShowOptions] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [partial, setPartial] = useState('');
+  const [asking, setAsking] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
 
   async function run(which: 'ask' | 'search'): Promise<void> {
@@ -37,9 +40,10 @@ export default function Home(): React.JSX.Element {
     setQuery('');
     try {
       if (which === 'ask') {
+        setAsking(true);
         const resp = await fetch('/api/ask', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
           body: JSON.stringify({
             query: q,
             equipment_model: equipmentModel || null,
@@ -47,7 +51,7 @@ export default function Home(): React.JSX.Element {
           }),
         });
         if (!resp.ok) throw new Error(`ask failed (${resp.status})`);
-        const answer = (await resp.json()) as AskResponse;
+        const answer = await readAnswer(resp, setPartial);
         setTurns((t) => [...t, { kind: 'answer', answer }]);
       } else {
         const resp = await fetch('/api/retrieve', {
@@ -62,6 +66,8 @@ export default function Home(): React.JSX.Element {
     } catch (e) {
       setError(e instanceof Error ? e.message : 'request failed');
     } finally {
+      setPartial('');
+      setAsking(false);
       setLoading(false);
     }
   }
@@ -116,11 +122,21 @@ export default function Home(): React.JSX.Element {
 
         {loading ? (
           <div className="msg msg--assistant">
-            <div className="typing" aria-label="working">
-              <span />
-              <span />
-              <span />
-            </div>
+            {partial ? (
+              <div className="bubble">
+                {partial}
+                <span aria-hidden>▍</span>
+              </div>
+            ) : (
+              <>
+                {asking && <p role="status">Searching manuals and checking evidence…</p>}
+                <div className="typing" aria-label="working">
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              </>
+            )}
           </div>
         ) : null}
         {error ? (

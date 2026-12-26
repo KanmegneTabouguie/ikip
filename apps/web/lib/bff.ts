@@ -1,6 +1,6 @@
 // BFF (backend-for-frontend) helper - runs ONLY server-side (route handlers).
 // Forwards each request to the FastAPI service with the PER-USER bearer token held in the
-// httpOnly session cookie (minted at OIDC login from the user's Authentik groups → tenant+role).
+// httpOnly session cookie (minted at OIDC login from the user's IKIP membership).
 // The browser never sees the token; no CORS. IKIP_API_TOKEN is an optional LOCAL-DEV fallback
 // only - in prod it is unset, so an unauthenticated request carries no token and the backend 401s.
 
@@ -87,4 +87,21 @@ export async function proxyForm(path: string, form: FormData): Promise<UpstreamR
   });
   const body = await resp.json().catch(() => ({ detail: 'invalid upstream response' }));
   return { status: resp.status, body };
+}
+
+export async function proxyAnswerStream(payload: unknown, signal: AbortSignal) {
+  const response = await fetch(API_URL + '/api/v1/ask/stream', {
+    method: 'POST',
+    headers: await authHeaders(),
+    body: JSON.stringify(payload),
+    signal,
+    cache: 'no-store',
+  });
+  return new Response(response.body, {
+    status: response.status,
+    headers: {
+      'Content-Type': response.headers.get('content-type') ?? 'application/json',
+      'Cache-Control': 'no-store, no-transform',
+    },
+  });
 }

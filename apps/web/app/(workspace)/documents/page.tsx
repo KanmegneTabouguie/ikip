@@ -1,4 +1,5 @@
 'use client';
+import { DataTable } from '@/components/DataTable';
 
 import { Fragment, FormEvent, useCallback, useEffect, useState } from 'react';
 
@@ -159,83 +160,79 @@ export default function DocumentsPage(): React.JSX.Element {
       ) : documents.length === 0 ? (
         <p className="empty-row">No matching documents.</p>
       ) : (
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
+        <DataTable
+          rows={documents}
+          columns={[
+            ['Title', (r) => r.title],
+            ['Type', (r) => r.type],
+            ['Revision', (r) => r.current_revision],
+            ['History', (r) => r.version_count],
+            ['Category'],
+            ['Equipment'],
+          ]}
+        >
+          {(document) => (
+            <Fragment key={document.id}>
               <tr>
-                <th>Title</th>
-                <th>Type</th>
-                <th>Revision</th>
-                <th>History</th>
-                <th>Category</th>
-                <th>Equipment</th>
+                <td>
+                  <strong>{document.title}</strong>
+                </td>
+                <td>{document.type ?? 'uncategorized'}</td>
+                <td>{document.current_revision ?? '-'}</td>
+                <td>
+                  <button
+                    className="secondary"
+                    type="button"
+                    onClick={() => void toggleVersions(document.id)}
+                  >
+                    Versions ({document.version_count})
+                  </button>
+                </td>
+                <td>
+                  <select
+                    aria-label={`Category for ${document.title}`}
+                    value={document.type ?? ''}
+                    onChange={(event) => void categorize(document.id, event.target.value)}
+                  >
+                    <option value="">Uncategorized</option>
+                    <option value="manual">Manual</option>
+                    <option value="maintenance-manual">Maintenance manual</option>
+                    <option value="datasheet">Datasheet</option>
+                    <option value="procedure">Procedure</option>
+                  </select>
+                </td>
+                <td>
+                  <select
+                    aria-label={`Equipment for ${document.title}`}
+                    defaultValue=""
+                    onChange={(event) => void associate(document.id, event.target.value)}
+                  >
+                    <option value="">Choose…</option>
+                    {equipment.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.manufacturer} {item.model}
+                      </option>
+                    ))}
+                  </select>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {documents.map((document) => (
-                <Fragment key={document.id}>
-                  <tr>
-                    <td>
-                      <strong>{document.title}</strong>
-                    </td>
-                    <td>{document.type ?? 'uncategorized'}</td>
-                    <td>{document.current_revision ?? '-'}</td>
-                    <td>
-                      <button
-                        className="secondary"
-                        type="button"
-                        onClick={() => void toggleVersions(document.id)}
-                      >
-                        Versions ({document.version_count})
-                      </button>
-                    </td>
-                    <td>
-                      <select
-                        aria-label={`Category for ${document.title}`}
-                        value={document.type ?? ''}
-                        onChange={(event) => void categorize(document.id, event.target.value)}
-                      >
-                        <option value="">Uncategorized</option>
-                        <option value="manual">Manual</option>
-                        <option value="maintenance-manual">Maintenance manual</option>
-                        <option value="datasheet">Datasheet</option>
-                        <option value="procedure">Procedure</option>
-                      </select>
-                    </td>
-                    <td>
-                      <select
-                        aria-label={`Equipment for ${document.title}`}
-                        defaultValue=""
-                        onChange={(event) => void associate(document.id, event.target.value)}
-                      >
-                        <option value="">Choose…</option>
-                        {equipment.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.manufacturer} {item.model}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                  </tr>
-                  {versions[document.id] ? (
-                    <tr className="subrow">
-                      <td colSpan={6}>
-                        <ul className="version-list">
-                          {(versions[document.id] ?? []).map((version) => (
-                            <li key={version.id}>
-                              {version.revision}
-                              {version.is_current ? ' (current)' : ''}
-                            </li>
-                          ))}
-                        </ul>
-                      </td>
-                    </tr>
-                  ) : null}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              {versions[document.id] ? (
+                <tr className="subrow">
+                  <td colSpan={6}>
+                    <ul className="version-list">
+                      {(versions[document.id] ?? []).map((version) => (
+                        <li key={version.id}>
+                          {version.revision}
+                          {version.is_current ? ' (current)' : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  </td>
+                </tr>
+              ) : null}
+            </Fragment>
+          )}
+        </DataTable>
       )}
 
       <h2>Recent ingestion jobs</h2>

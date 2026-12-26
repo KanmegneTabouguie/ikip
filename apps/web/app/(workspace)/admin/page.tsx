@@ -1,4 +1,5 @@
 'use client';
+import { DataTable } from '@/components/DataTable';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 
@@ -33,6 +34,41 @@ export default function AdminPage(): React.JSX.Element {
       )
       .finally(() => setLoading(false));
   }, [refresh]);
+
+  const [saving, setSaving] = useState(false);
+  async function update(
+    user: AdminUser,
+    role: AdminUser['role'],
+    status: AdminUser['account_status'],
+  ) {
+    const action =
+      role !== user.role
+        ? 'Change role to ' + role
+        : status === 'active'
+          ? 'Reactivate'
+          : 'Suspend';
+    if (!window.confirm(action + ' for ' + user.email + '?')) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const response = await fetch('/api/admin/users/' + user.id, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: user.email, role, account_status: status }),
+      });
+      if (!response.ok)
+        return setError(
+          response.status === 409
+            ? 'Keep at least one active administrator.'
+            : 'User update failed (' + response.status + ')',
+        );
+      await refresh();
+    } catch {
+      setError('Could not refresh user details. Please reload.');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function createUser(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -100,28 +136,60 @@ export default function AdminPage(): React.JSX.Element {
       ) : users.length === 0 ? (
         <p className="empty-row">No users yet.</p>
       ) : (
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Email</th>
-                <th>Role</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((user) => (
-                <tr key={user.id}>
-                  <td>{user.email}</td>
-                  <td>
-                    <span className="state">{user.role}</span>
-                  </td>
-                  <td>{user.account_status ?? 'active'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          rows={users}
+          columns={[
+            ['Email', (r) => r.email],
+            ['Role', (r) => r.role],
+            ['Status', (r) => r.account_status],
+            ['Actions'],
+          ]}
+        >
+          {(user) => (
+            <tr key={user.id}>
+              <td>{user.email}</td>
+              <td>
+                <select
+                  aria-label={'Role for ' + user.email}
+                  disabled={saving}
+                  value={user.role}
+                  onChange={(event) =>
+                    void update(
+                      user,
+                      event.target.value as AdminUser['role'],
+                      user.account_status ?? 'active',
+                    )
+                  }
+                >
+                  {['technician', 'manager', 'admin'].map((role) => (
+                    <option key={role}>{role}</option>
+                  ))}
+                </select>
+              </td>
+              <td>
+                <span className={user.account_status === 'suspended' ? 'state suspended' : 'state'}>
+                  {user.account_status ?? 'active'}
+                </span>
+              </td>
+              <td>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={saving}
+                  onClick={() =>
+                    void update(
+                      user,
+                      user.role,
+                      user.account_status === 'suspended' ? 'active' : 'suspended',
+                    )
+                  }
+                >
+                  {user.account_status === 'suspended' ? 'Reactivate' : 'Suspend'}
+                </button>
+              </td>
+            </tr>
+          )}
+        </DataTable>
       )}
 
       <section className="card">

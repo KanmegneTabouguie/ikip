@@ -136,20 +136,43 @@ def create_user(data: UserWrite, principal: AdminPrincipal, governance: Governan
     return result
 
 
+def _managed_user(session, principal: Principal, user_id: uuid.UUID, change: UserWrite | None):  # noqa: ANN001, ANN202
+    """Lock active admins in stable order so concurrent demotions cannot remove both."""
+    from ikip_common.db.models import AppUser
+    from sqlalchemy import select
+
+    scoped = select(AppUser).where(AppUser.tenant_id == principal.tenant_id)
+    admins = session.scalars(
+        scoped.where(AppUser.role == UserRole.admin, AppUser.account_status == AccountStatus.active)
+        .order_by(AppUser.id)
+        .with_for_update()
+    ).all()
+    if not any(a.id == principal.user_id for a in admins):
+        raise HTTPException(403, "active administrator required")
+    user = session.scalar(scoped.where(AppUser.id == user_id).with_for_update())
+    if user is None:
+        raise _missing()
+    if (
+        len(admins) == 1
+        and admins[0].id == user_id
+        and (
+            change is None
+            or change.role != UserRole.admin
+            or change.account_status != AccountStatus.active
+            or change.email != user.email
+        )
+    ):
+        raise HTTPException(409, "Keep at least one active administrator")
+    return user
+
+
 @router.put("/users/{user_id}", response_model=UserOut)
 def update_user(
     user_id: uuid.UUID, data: UserWrite, principal: AdminPrincipal, governance: Governance
 ) -> UserOut:
-    from ikip_common.db.models import AppUser
-    from sqlalchemy import select
-
     governance.authorize(principal, "user.update")
     with _session() as session:
-        user = session.execute(
-            select(AppUser).where(AppUser.id == user_id, AppUser.tenant_id == principal.tenant_id)
-        ).scalar_one_or_none()
-        if user is None:
-            raise _missing()
+        user = _managed_user(session, principal, user_id, data)
         for key, value in data.model_dump().items():
             setattr(user, key, value)
         session.commit()
@@ -160,16 +183,9 @@ def update_user(
 
 @router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_user(user_id: uuid.UUID, principal: AdminPrincipal, governance: Governance) -> Response:
-    from ikip_common.db.models import AppUser
-    from sqlalchemy import delete
-
     governance.authorize(principal, "user.delete")
     with _session() as session:
-        result = session.execute(
-            delete(AppUser).where(AppUser.id == user_id, AppUser.tenant_id == principal.tenant_id)
-        )
-        if result.rowcount == 0:
-            raise _missing()
+        session.delete(_managed_user(session, principal, user_id, None))
         session.commit()
     governance.record(principal, "user.delete", resource_type="user", resource_id=user_id)
     return Response(status_code=204)

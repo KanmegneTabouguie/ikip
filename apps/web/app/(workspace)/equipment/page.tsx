@@ -1,4 +1,5 @@
 'use client';
+import { DataTable } from '@/components/DataTable';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 
@@ -98,40 +99,32 @@ export default function EquipmentPage(): React.JSX.Element {
       ) : items.length === 0 ? (
         <p className="empty-row">No equipment yet. Add your first model above.</p>
       ) : (
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Equipment</th>
-                <th>Revision</th>
-                <th>Asset ID</th>
-                <th aria-label="actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => (
-                <tr key={item.id}>
-                  <td>
-                    <strong>
-                      {item.manufacturer} {item.model}
-                    </strong>
-                  </td>
-                  <td>{item.revision ?? '-'}</td>
-                  <td>{item.asset_id ?? 'no asset ID'}</td>
-                  <td className="row-actions">
-                    <button
-                      className="secondary"
-                      type="button"
-                      onClick={() => void remove(item.id)}
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          rows={items}
+          columns={[
+            ['Equipment', (r) => r.manufacturer + ' ' + r.model],
+            ['Revision', (r) => r.revision],
+            ['Asset ID', (r) => r.asset_id],
+            ['Actions'],
+          ]}
+        >
+          {(item) => (
+            <tr key={item.id}>
+              <td>
+                <strong>
+                  {item.manufacturer} {item.model}
+                </strong>
+              </td>
+              <td>{item.revision ?? '-'}</td>
+              <td>{item.asset_id ?? 'no asset ID'}</td>
+              <td className="row-actions">
+                <button className="secondary" type="button" onClick={() => void remove(item.id)}>
+                  Delete
+                </button>
+              </td>
+            </tr>
+          )}
+        </DataTable>
       )}
     </main>
   );

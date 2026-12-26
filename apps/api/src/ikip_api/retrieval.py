@@ -17,6 +17,7 @@ import uuid
 from typing import Annotated, Literal, Protocol
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from ikip_api.auth import CurrentPrincipal
@@ -578,3 +579,22 @@ def _persist_turn(
     except NotFoundError:
         # A conversation_id that isn't the caller's — don't persist; the answer still returns.
         return
+
+
+@router.post("/ask/stream", response_class=StreamingResponse, tags=["retrieval"])
+def stream_answer(result: Annotated[AskResponse, Depends(ask)]) -> StreamingResponse:
+    """Emit only validated content. A single unsafe claim can invalidate an entire draft."""
+    import json
+    import re
+
+    def events():
+        if result.status == "answered" and not any(c.safety_critical for c in result.claims):
+            for token in re.findall(r"\s+|\S+\s*", result.answer or ""):
+                yield json.dumps({"delta": token}) + "\n"
+        yield '{"final":' + result.model_dump_json() + "}\n"
+
+    return StreamingResponse(
+        events(),
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"},
+    )

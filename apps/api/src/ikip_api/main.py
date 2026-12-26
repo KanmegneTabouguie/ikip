@@ -26,6 +26,7 @@ from ikip_api import (
     library,
     platform,
     retrieval,
+    signup,
 )
 from ikip_api.auth import CurrentPrincipal, require_role
 from ikip_api.logging_config import configure_logging
@@ -48,6 +49,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="IKIP API", version="0.1.0")
     app.include_router(health.router, prefix=API_V1_PREFIX, tags=["health"])
     app.include_router(auth.router, prefix=API_V1_PREFIX)
+    app.include_router(signup.router, prefix=API_V1_PREFIX)
     app.include_router(retrieval.router, prefix=API_V1_PREFIX)
     app.include_router(documents.router, prefix=API_V1_PREFIX)
     app.include_router(library.router, prefix=API_V1_PREFIX)

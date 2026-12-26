@@ -87,3 +87,27 @@ describe('Home (technician assistant)', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
   });
 });
+
+it('renders incremental text before final citations and feedback', async () => {
+  let stream!: ReadableStreamDefaultController;
+  const body = new ReadableStream({
+    start(controller) {
+      stream = controller;
+    },
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(body, { headers: { 'Content-Type': 'application/x-ndjson' } })),
+  );
+  render(<Home />);
+  fireEvent.change(screen.getByLabelText('question'), { target: { value: 'Pods?' } });
+  fireEvent.click(screen.getByRole('button', { name: /ask assistant/i }));
+  const send = (event: unknown) => new TextEncoder().encode(JSON.stringify(event) + '\n');
+  const first = send({ delta: 'A Pod' });
+  stream.enqueue(first.slice(0, 4));
+  stream.enqueue(first.slice(4));
+  expect(await screen.findByText('A Pod')).toBeVisible();
+  stream.enqueue(send({ final: ANSWER }));
+  stream.close();
+  expect(await screen.findByTestId('feedback')).toBeVisible();
+});

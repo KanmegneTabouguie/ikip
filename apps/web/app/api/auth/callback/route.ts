@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { signup } from '@/lib/signup';
 import { exchangeCode } from '@/lib/oidc';
 import { resolveIdentity } from '@/lib/resolver';
 import { setSession, takeState } from '@/lib/session';
@@ -23,13 +24,24 @@ export async function GET(request: Request): Promise<NextResponse> {
     const claims = await exchangeCode(code);
     if (!claims.email)
       return NextResponse.json({ detail: 'no email in identity' }, { status: 400 });
+    if (state.startsWith('signup-')) {
+      if (!claims.emailVerified || !(await signup('complete', { state, email: claims.email })).ok) {
+        return NextResponse.json(
+          {
+            detail:
+              'Registration could not be completed. Verify your work email or contact your administrator.',
+          },
+          { status: 403 },
+        );
+      }
+    }
     token = await resolveIdentity(claims.email);
-  } catch (e) {
-    return NextResponse.json({ detail: `login failed: ${String(e)}` }, { status: 502 });
+  } catch {
+    return NextResponse.json({ detail: 'Login could not be completed' }, { status: 502 });
   }
 
   if (!token) {
-    // Authenticated with Authentik, but no active IKIP membership - an org admin must add them
+    // Authenticated, but no active IKIP membership - an org admin must add them
     // (/admin/users). One user belongs to exactly one organization.
     return NextResponse.json(
       { detail: 'no IKIP organization for your account - ask an admin to add you' },

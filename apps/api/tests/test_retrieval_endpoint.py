@@ -166,7 +166,10 @@ def test_retrieve_validates_query() -> None:
 # --- /ask ------------------------------------------------------------------
 
 
-def test_ask_returns_grounded_answer() -> None:
+@pytest.mark.parametrize("stream", [False, True])
+def test_ask_returns_grounded_answer(stream: bool) -> None:
+    import json
+
     from ikip_api.conversations import get_conversation_service
     from ikip_api.retrieval import (
         AnsweredClaimOut,
@@ -210,10 +213,18 @@ def test_ask_returns_grounded_answer() -> None:
     tenant = uuid.uuid4()
     token = _token(client, tenant)
     resp = client.post(
-        "/api/v1/ask", json={"query": "What is E42?"}, headers={"Authorization": f"Bearer {token}"}
+        "/api/v1/ask/stream" if stream else "/api/v1/ask",
+        json={"query": "What is E42?"},
+        headers={"Authorization": f"Bearer {token}"},
     )
     assert resp.status_code == 200
-    body = resp.json()
+    if stream:
+        events = [json.loads(line) for line in resp.iter_lines()]
+        body = events[-1]["final"]
+        assert len(events) > 2
+        assert "".join(e["delta"] for e in events[:-1]) == body["answer"]
+    else:
+        body = resp.json()
     assert body["status"] == "answered"
     assert body["claims"][0]["citations"][0]["revision"] == "A"
     assert body["not_certified_notice"]  # always present (AC5)

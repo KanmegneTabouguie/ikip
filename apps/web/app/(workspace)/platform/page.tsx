@@ -1,4 +1,5 @@
 'use client';
+import { DataTable } from '@/components/DataTable';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 
@@ -95,34 +96,24 @@ export default function PlatformPage(): React.JSX.Element {
       ) : organizations.length === 0 ? (
         <p className="empty-row">No organizations yet.</p>
       ) : (
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Organization</th>
-                <th aria-label="actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {organizations.map((organization) => (
-                <tr key={organization.id}>
-                  <td>
-                    <strong>{organization.name}</strong>
-                  </td>
-                  <td className="row-actions">
-                    <button
-                      className="danger"
-                      type="button"
-                      onClick={() => void deleteOrganization(organization)}
-                    >
-                      Permanently delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable rows={organizations} columns={[['Organization', (r) => r.name], ['Actions']]}>
+          {(organization) => (
+            <tr key={organization.id}>
+              <td>
+                <strong>{organization.name}</strong>
+              </td>
+              <td className="row-actions">
+                <button
+                  className="danger"
+                  type="button"
+                  onClick={() => void deleteOrganization(organization)}
+                >
+                  Permanently delete
+                </button>
+              </td>
+            </tr>
+          )}
+        </DataTable>
       )}
     </main>
   );
