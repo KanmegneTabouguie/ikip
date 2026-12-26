@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 
 import type { AdminUser, Organization, Workspace } from '@/lib/types';
@@ -10,6 +9,7 @@ export default function AdminPage(): React.JSX.Element {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async (): Promise<void> => {
     const [orgResponse, usersResponse, workspacesResponse] = await Promise.all([
@@ -26,9 +26,12 @@ export default function AdminPage(): React.JSX.Element {
   }, []);
 
   useEffect(() => {
-    void refresh().catch((reason: unknown) =>
-      setError(reason instanceof Error ? reason.message : 'request failed'),
-    );
+    setLoading(true);
+    void refresh()
+      .catch((reason: unknown) =>
+        setError(reason instanceof Error ? reason.message : 'request failed'),
+      )
+      .finally(() => setLoading(false));
   }, [refresh]);
 
   async function createUser(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -61,7 +64,6 @@ export default function AdminPage(): React.JSX.Element {
 
   return (
     <main className="shell library">
-      <Link href="/">← Application</Link>
       <h1>Administration</h1>
       <p className="sub">{organization?.name ?? 'Organization'} · users, roles and workspaces</p>
       {error ? (
@@ -69,33 +71,79 @@ export default function AdminPage(): React.JSX.Element {
           {error}
         </p>
       ) : null}
+
+      <section className="card">
+        <h2>Add a user</h2>
+        <form className="equipment-form" onSubmit={(event) => void createUser(event)}>
+          <input
+            aria-label="User email"
+            name="email"
+            type="email"
+            placeholder="name@org.com"
+            required
+          />
+          <select aria-label="User role" name="role" defaultValue="technician">
+            <option value="technician">Technician</option>
+            <option value="manager">Manager</option>
+            <option value="admin">Admin</option>
+          </select>
+          <button type="submit">Add user</button>
+        </form>
+      </section>
+
       <h2>Users</h2>
-      <form className="equipment-form" onSubmit={(event) => void createUser(event)}>
-        <input aria-label="User email" name="email" type="email" required />
-        <select aria-label="User role" name="role" defaultValue="technician">
-          <option value="technician">Technician</option>
-          <option value="manager">Manager</option>
-          <option value="admin">Admin</option>
-        </select>
-        <button type="submit">Add user</button>
-      </form>
-      <ul>
-        {users.map((user) => (
-          <li key={user.id}>
-            {user.email} · {user.role}
-          </li>
-        ))}
-      </ul>
+      {loading ? (
+        <div className="skeleton-list" aria-busy="true">
+          <span className="skeleton" />
+          <span className="skeleton" />
+        </div>
+      ) : users.length === 0 ? (
+        <p className="empty-row">No users yet.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((user) => (
+                <tr key={user.id}>
+                  <td>{user.email}</td>
+                  <td>
+                    <span className="state">{user.role}</span>
+                  </td>
+                  <td>{user.account_status ?? 'active'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <section className="card">
+        <h2>Add a workspace</h2>
+        <form className="equipment-form" onSubmit={(event) => void createWorkspace(event)}>
+          <input aria-label="Workspace name" name="name" placeholder="Workspace name" required />
+          <button type="submit">Add workspace</button>
+        </form>
+      </section>
+
       <h2>Workspaces</h2>
-      <form className="equipment-form" onSubmit={(event) => void createWorkspace(event)}>
-        <input aria-label="Workspace name" name="name" required />
-        <button type="submit">Add workspace</button>
-      </form>
-      <ul>
-        {workspaces.map((workspace) => (
-          <li key={workspace.id}>{workspace.name}</li>
-        ))}
-      </ul>
+      {loading ? null : workspaces.length === 0 ? (
+        <p className="empty-row">No workspaces yet.</p>
+      ) : (
+        <ul className="chip-list">
+          {workspaces.map((workspace) => (
+            <li key={workspace.id} className="chip">
+              {workspace.name}
+            </li>
+          ))}
+        </ul>
+      )}
     </main>
   );
 }

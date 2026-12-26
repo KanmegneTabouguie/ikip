@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 
 import type { Equipment } from '@/lib/types';
@@ -9,6 +8,7 @@ export default function EquipmentPage(): React.JSX.Element {
   const [items, setItems] = useState<Equipment[]>([]);
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async (): Promise<void> => {
     const params = new URLSearchParams();
@@ -19,9 +19,12 @@ export default function EquipmentPage(): React.JSX.Element {
   }, [query]);
 
   useEffect(() => {
-    void refresh().catch((reason: unknown) =>
-      setError(reason instanceof Error ? reason.message : 'request failed'),
-    );
+    setLoading(true);
+    void refresh()
+      .catch((reason: unknown) =>
+        setError(reason instanceof Error ? reason.message : 'request failed'),
+      )
+      .finally(() => setLoading(false));
   }, [refresh]);
 
   async function create(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -52,40 +55,84 @@ export default function EquipmentPage(): React.JSX.Element {
 
   return (
     <main className="shell library">
-      <Link href="/documents">← Document library</Link>
       <h1>Equipment catalog</h1>
       <p className="sub">Manage equipment models and physical asset identifiers.</p>
-      <form className="equipment-form" onSubmit={(event) => void create(event)}>
-        <input aria-label="Manufacturer" name="manufacturer" placeholder="Manufacturer" required />
-        <input aria-label="Model" name="model" placeholder="Model" required />
-        <input aria-label="Revision" name="revision" placeholder="Revision" />
-        <input aria-label="Asset ID" name="asset_id" placeholder="Asset ID" />
-        <button type="submit">Add equipment</button>
-      </form>
-      <label>
-        Search equipment
-        <input value={query} onChange={(event) => setQuery(event.target.value)} />
-      </label>
+
+      <section className="card">
+        <h2>Add equipment</h2>
+        <form className="equipment-form" onSubmit={(event) => void create(event)}>
+          <input
+            aria-label="Manufacturer"
+            name="manufacturer"
+            placeholder="Manufacturer"
+            required
+          />
+          <input aria-label="Model" name="model" placeholder="Model" required />
+          <input aria-label="Revision" name="revision" placeholder="Revision" />
+          <input aria-label="Asset ID" name="asset_id" placeholder="Asset ID" />
+          <button type="submit">Add equipment</button>
+        </form>
+      </section>
+
+      <div className="section-head">
+        <h2>Equipment</h2>
+        <div className="filters">
+          <label>
+            Search equipment
+            <input value={query} onChange={(event) => setQuery(event.target.value)} />
+          </label>
+        </div>
+      </div>
+
       {error ? (
         <p className="error" role="alert">
           {error}
         </p>
       ) : null}
-      <ul className="document-list">
-        {items.map((item) => (
-          <li key={item.id}>
-            <span>
-              <strong>
-                {item.manufacturer} {item.model}
-              </strong>{' '}
-              {item.revision ?? ''} · {item.asset_id ?? 'no asset ID'}
-            </span>
-            <button className="secondary" type="button" onClick={() => void remove(item.id)}>
-              Delete
-            </button>
-          </li>
-        ))}
-      </ul>
+
+      {loading ? (
+        <div className="skeleton-list" aria-busy="true">
+          <span className="skeleton" />
+          <span className="skeleton" />
+        </div>
+      ) : items.length === 0 ? (
+        <p className="empty-row">No equipment yet. Add your first model above.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Equipment</th>
+                <th>Revision</th>
+                <th>Asset ID</th>
+                <th aria-label="actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <tr key={item.id}>
+                  <td>
+                    <strong>
+                      {item.manufacturer} {item.model}
+                    </strong>
+                  </td>
+                  <td>{item.revision ?? '-'}</td>
+                  <td>{item.asset_id ?? 'no asset ID'}</td>
+                  <td className="row-actions">
+                    <button
+                      className="secondary"
+                      type="button"
+                      onClick={() => void remove(item.id)}
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </main>
   );
 }

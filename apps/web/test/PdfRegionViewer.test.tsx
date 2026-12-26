@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PdfRegionViewer } from '@/components/PdfRegionViewer';
 
 // pdfjs renders to <canvas> (unavailable in jsdom), so we mock it. The value under test
-// is the HIGHLIGHT OVERLAY math + page filter — pure DOM over the regions. A hoisted flag
+// is the HIGHLIGHT OVERLAY math + page filter - pure DOM over the regions. A hoisted flag
 // lets one test force the pdf-load failure path.
 const state = vi.hoisted(() => ({ fail: false }));
 

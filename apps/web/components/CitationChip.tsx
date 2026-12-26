@@ -7,7 +7,7 @@ import type { Citation } from '@/lib/types';
 import { SourceViewer } from './SourceViewer';
 
 /**
- * A resolvable citation (FR16): document revision + section + page. Clickable — it opens
+ * A resolvable citation (FR16): document revision + section + page. Clickable - it opens
  * an in-app viewer of the cited source at the cited page (Story 4.5), via a short-lived
  * presigned URL. Region highlight is deferred (needs per-chunk bounding boxes at
  * extraction time).

@@ -1,6 +1,6 @@
 // Friendly aliases over the OpenAPI-generated schema (lib/api-schema.ts, Story 4.1).
 // The schema is generated from the FastAPI contract (`pnpm gen:api`), so these types
-// track the API automatically — no hand-maintained drift.
+// track the API automatically - no hand-maintained drift.
 
 import type { components } from './api-schema';
 
