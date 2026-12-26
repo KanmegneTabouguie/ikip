@@ -26,8 +26,10 @@ echo "ℹ current image: ${PREV_IMAGE:-<none>}  (rollback tag: ${PREV_TAG:-<none
 
 roll() {  # $1 = image tag to run
   export IKIP_API_TAG="$1"
-  "${COMPOSE[@]}" pull
-  "${COMPOSE[@]}" up -d
+  if [ "${2:-}" != preloaded ]; then
+    "${COMPOSE[@]}" pull || return 1
+  fi
+  "${COMPOSE[@]}" up -d --pull never || return 1
   "${COMPOSE[@]}" ps
 }
 
@@ -50,7 +52,7 @@ check_health() {
 }
 
 echo "▶ deploying ikip-api:${TAG}"
-roll "$TAG"
+roll "$TAG" "${2:-}"
 if check_health; then
   echo "🎉 deploy ${TAG} is healthy"
   exit 0
@@ -66,7 +68,7 @@ if [ -z "$PREV_TAG" ] || [ "$PREV_TAG" = "$TAG" ]; then
 fi
 
 echo "↩ rolling back to the previous image tag: ${PREV_TAG}"
-if roll "$PREV_TAG" && check_health; then
+if roll "$PREV_TAG" preloaded && check_health; then
   echo "✅ rolled back to ${PREV_TAG} - prod restored. The ${TAG} roll FAILED (see above)."
 else
   echo "🔥 ROLLBACK to ${PREV_TAG} is ALSO unhealthy - manual intervention needed."

@@ -172,10 +172,18 @@ jobs:
       TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
       TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
       DEPLOY_TAG: ${{ needs.build.outputs.sha }}
+      IMAGE_DIGEST: ${{ needs.build.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.build.outputs.sha }}
+
+      - name: Authenticate runner for registry transfer fallback
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install cloudflared
         run: |
@@ -204,9 +212,21 @@ jobs:
           echo "▶ ikip-api:${DEPLOY_TAG} → ${TARGET} (via Cloudflare Access)"
           ssh "${SSH_OPTS[@]}" "$TARGET" 'mkdir -p ~/ikip'
           scp "${SSH_OPTS[@]}" deploy/docker-compose.prod.yml "$TARGET:ikip/docker-compose.prod.yml"
+          # Pull the exact scanned image. If the box loses its registry connection,
+          # transfer that same digest from the runner before touching the running API.
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$DEPLOY_TAG" =~ ^[0-9a-f]{40}$ ]]
+          ref="$IMAGE@$IMAGE_DIGEST"
+          tag="$IMAGE:$DEPLOY_TAG"
+          # shellcheck disable=SC2029
+          if ! ssh "${SSH_OPTS[@]}" "$TARGET" "docker pull '$ref' && docker tag '$ref' '$tag'"; then
+            docker pull --platform linux/amd64 "$ref"
+            docker tag "$ref" "$tag"
+            docker save "$tag" | gzip -1 | ssh "${SSH_OPTS[@]}" "$TARGET" 'docker load'
+          fi
           # DEPLOY_TAG expands locally (safe git sha) → passed as the remote script's $1.
           # shellcheck disable=SC2029
-          ssh "${SSH_OPTS[@]}" "$TARGET" "bash -s -- '${DEPLOY_TAG}'" < deploy/remote-deploy.sh
+          ssh "${SSH_OPTS[@]}" "$TARGET" "bash -s -- '${DEPLOY_TAG}' preloaded" < deploy/remote-deploy.sh
 
   # ── Stage 4: public smoke test ─────────────────────────────────────────────
   smoke:
