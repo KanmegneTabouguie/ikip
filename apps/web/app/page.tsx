@@ -45,8 +45,8 @@ export default function Landing(): React.JSX.Element {
             <a className={`${s.navLink} ${s.navLinksText}`} href="#how">
               How it works
             </a>
-            <a className={`${s.navLink} ${s.navLinksText}`} href="#roadmap">
-              Roadmap
+            <a className={`${s.navLink} ${s.navLinksText}`} href="#promise">
+              Our promise
             </a>
             <a className={`${s.navLink} ${s.navLinksText}`} href="#trust">
               Security
@@ -120,7 +120,7 @@ export default function Landing(): React.JSX.Element {
       {/* features */}
       <section id="features" className={`${s.section}`}>
         <div className={s.container}>
-          <p className={s.kicker}>Available today</p>
+          <p className={s.kicker}>On the shop floor</p>
           <h2 className={s.h2}>Find the right manual while the line is down</h2>
           <p className={s.sectionLede}>
             Search across your technical PDFs by equipment model, fault code or procedure. Check the
@@ -201,37 +201,36 @@ export default function Landing(): React.JSX.Element {
         </div>
       </section>
 
-      <section id="roadmap" aria-labelledby="roadmap-heading" className={s.section}>
+      <section id="promise" aria-labelledby="promise-heading" className={s.section}>
         <div className={s.container}>
-          <p className={s.kicker}>Roadmap · Planned features</p>
-          <h2 id="roadmap-heading" className={s.h2}>
-            What did we fix the last time this machine stopped?
+          <p className={s.kicker}>Our promise</p>
+          <h2 id="promise-heading" className={s.h2}>
+            Put every repair to work for the next shift.
           </h2>
           <p className={s.sectionLede}>
-            Today, IKIP searches your manuals. Next, we plan to connect those instructions with the
-            experience of your technicians and the cost of each stoppage.
+            IKIP will bring your manuals, machine records and technicians’ experience together so
+            your team can diagnose faults faster and see what each hour of downtime costs.
           </p>
           <div className={s.grid}>
             {[
               [
-                'Revision conflicts',
-                'Flag conflicting instructions across manual revisions and show both passages for review.',
+                'Catch conflicting instructions',
+                'Spot where two manual revisions disagree and compare the original passages before choosing a procedure.',
               ],
               [
-                'Machine profiles',
-                'Use serial numbers and configurations to identify which guidance applies to each machine.',
+                'Get guidance for the right machine',
+                'Match instructions to the serial number and configuration of the machine in front of you.',
               ],
               [
-                'Repair history',
-                'Turn reviewed intervention reports into searchable records of symptoms, causes and fixes.',
+                'Keep hard-earned knowledge',
+                'When a fault returns, find what the previous shift checked, what they ruled out and which repair worked.',
               ],
               [
-                'Downtime and cost',
-                'Track repair time, first-time fixes and time spent finding information. Compare downtime costs with a baseline to estimate savings.',
+                'See what faster repairs save',
+                'Compare repair times, first-time fixes and downtime costs against your baseline to estimate savings.',
               ],
             ].map(([title, text]) => (
               <article key={title} className={s.step}>
-                <span className={s.stepNum}>Planned</span>
                 <h3 className={s.stepTitle}>{title}</h3>
                 <p className={s.stepText}>{text}</p>
               </article>
